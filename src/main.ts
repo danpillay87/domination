@@ -13,12 +13,15 @@ import {
   renderStats,
 } from './render';
 import {
-  initAudio, sfx, startDrone, stopDrone, startAlarm, stopAlarm, announceRound,
+  initAudio, announce, sfx, startDrone, stopDrone, startAlarm, stopAlarm, announceRound,
   startMusic, stopMusic, startTitleMusic, stopTitleMusic, setMuted,
 } from './audio';
 import { initAuth, signedIn, signInGoogle, signOut, recordMatch, topLedger } from './auth';
 import { initHaptics, phoneConnected, phoneHeld, sendShock } from './haptics';
 import { netInit, netOn, netSend, netJoin, netLeave, netMode, type NetMsg } from './net';
+import {
+  commentaryOn, runBeat, resetCommentary, newMatchId, acceptSay, resetGuestSay, type Beat,
+} from './commentator';
 import QRCode from 'qrcode';
 
 type Phase = 'attract' | 'intro' | 'duel' | 'shock' | 'over';
@@ -110,6 +113,57 @@ const inBuf: Record<Side, Map<number, SideInputs>> = { p: new Map(), l: new Map(
 let mpShockResult: { outcome: 'release' | 'collapse' | 'endured'; endurance: number } | null = null;
 const mySums = new Map<number, number>();
 
+// --- live commentator (cosmetic only; off unless VITE_COMMENTARY_URL is set) ---
+let cmtEvents: string[] = [];
+let cmtLastMidT = -99;
+let cmtPrev = { strikesP: 0, strikesL: 0, ammoP: 2, ammoL: 2 };
+let shockBeatDone = false;
+
+function scriptedNow(text: string): string {
+  return commentaryOn() ? '' : text;
+}
+
+function showLine(line: string): void {
+  ui.taunt.textContent = line;
+  if (line) announce(line); // respects the existing mute
+}
+
+function sayBeat(beat: Beat, scripted: string): void {
+  if (!commentaryOn() || (mp && mp.role === 'guest')) return;
+  const r = matchRounds[roundIdx];
+  if (!r) return;
+  const sid = mp ? mp.seed : null;
+  runBeat(
+    {
+      beat,
+      round: { idx: roundIdx, name: r.name, stake: r.stake },
+      names: { p: names.p, l: names.l },
+      score: { p: cash.p, l: cash.l },
+      endurance: { p: endurance.p, l: endurance.l },
+      events: cmtEvents.splice(0),
+    },
+    scripted,
+    (line, seq) => {
+      showLine(line);
+      // Cosmetic broadcast, outside lockstep: guests only display it.
+      if (sid !== null && mp && mp.seed === sid) netSend({ t: 'mp-say', sid, seq, line });
+    },
+  );
+}
+
+function trackDuelEvents(d: DuelState): void {
+  const add = (e: string) => {
+    cmtEvents.push(e);
+    if (cmtEvents.length > 12) cmtEvents.shift();
+  };
+  if (d.strikes.p > cmtPrev.strikesP) add(`${names.p} LANDED A STRIKE`);
+  if (d.strikes.l > cmtPrev.strikesL) add(`${names.l} LANDED A STRIKE`);
+  if (d.ammo.p < cmtPrev.ammoP) add(`${names.p} LAUNCHED A MISSILE`);
+  if (d.ammo.l < cmtPrev.ammoL) add(`${names.l} LAUNCHED A MISSILE`);
+  if (!d.over) for (const ev of d.events) if (ev === 'boom') add('A MISSILE WAS BLOCKED');
+  cmtPrev = { strikesP: d.strikes.p, strikesL: d.strikes.l, ammoP: d.ammo.p, ammoL: d.ammo.l };
+}
+
 function my(): Side {
   return mp ? mp.mySide : 'p';
 }
@@ -142,6 +196,8 @@ function beginMpMatch(role: 'host' | 'guest', seed: number, opponentName?: strin
   ui.flash.style.background = '#FF1E3C';
   ui.flash.style.opacity = '0';
   rng = mulberry32(seed);
+  resetCommentary(`mp${seed}`);
+  resetGuestSay();
   matchRounds = buildLadder(rng); // identical on both clients — same seed
   startRound();
 }
@@ -257,6 +313,7 @@ function startMatch(): void {
   ui.flash.style.background = '#FF1E3C';
   ui.flash.style.opacity = '0';
   rng = mulberry32((Math.random() * 1e9) | 0); // match seed; sim itself stays deterministic per seed
+  resetCommentary(newMatchId());
   matchRounds = buildLadder(rng);
   startRound();
 }
@@ -295,7 +352,7 @@ function startRound(): void {
   ui.center.textContent = r.name;
   ui.sub.textContent = `FOR ${dollars(r.stake)}`;
   setHTML(ui.marquee, '');
-  ui.taunt.textContent = mp
+  const introScripted = mp
     ? roundIdx === 3
       ? 'THE FINAL TABLE — FOR THE REST OF THE WORLD'
       : ''
@@ -304,6 +361,11 @@ function startRound(): void {
       : roundIdx === 3
         ? pick(TAUNTS.finalRound, cosmetic)
         : '';
+  ui.taunt.textContent = scriptedNow(introScripted);
+  cmtEvents = [];
+  cmtLastMidT = -99;
+  cmtPrev = { strikesP: 0, strikesL: 0, ammoP: 2, ammoL: 2 };
+  shockBeatDone = false;
   ui.help.textContent = IS_TOUCH
     ? 'TAP: FIRE LASER · ◀ ▶: SHIELD · ▲: MISSILE · WHEN SHOCKED, HOLD THE SCREEN'
     : 'MOUSE: AIM+FIRE LASER · A/D: SHIELD · 1,2: MISSILES · NEVER RELEASE THE GRIPS';
@@ -314,6 +376,7 @@ function startRound(): void {
   quipShown = false;
   setIntro(0);
   setPhase('intro');
+  sayBeat('intro', introScripted || pick(TAUNTS.intro, cosmetic));
 }
 
 function beginDuel(): void {
@@ -359,13 +422,16 @@ function endRound(loser: Side, reason: DuelState['reason']): void {
         ? 'HOLD THE SCREEN — ENDURE THE PAIN'
         : 'HOLD [SPACE] OR YOUR GRIPS — ENDURE THE PAIN'
       : '';
-  ui.taunt.textContent = mp
+  const endScripted = mp
     ? ''
     : loser === 'p'
       ? pick(TAUNTS.playerShock, cosmetic)
       : pick(TAUNTS.croupierShock, cosmetic);
+  ui.taunt.textContent = scriptedNow(endScripted);
   startAlarm();
   setPhase('shock');
+  cmtEvents.push(`${names[winner]} WON THE ROUND`);
+  sayBeat('end', endScripted || pick(loser === 'p' ? TAUNTS.playerShock : TAUNTS.croupierShock, cosmetic));
 }
 
 function finishMatch(won: boolean, headline: string): void {
@@ -381,6 +447,8 @@ function finishMatch(won: boolean, headline: string): void {
   if (won) sfx.win();
   recordMatch(names[my()], names[my() === 'p' ? 'l' : 'p'], won, won ? cash[my()] : 0);
   setPhase('over');
+  cmtEvents.push(won ? `${names[my()]} TOOK THE TABLE` : `THE HOUSE TOOK THE TABLE`);
+  sayBeat('match', pick(won ? TAUNTS.croupierShock : TAUNTS.playerShock, cosmetic));
 }
 
 function afterShock(): void {
@@ -691,6 +759,14 @@ function tick(dt: number): void {
         for (const k of mySums.keys()) if (k < duelTick - 1200) mySums.delete(k);
       }
 
+      if (commentaryOn() && !(mp && mp.role === 'guest')) {
+        trackDuelEvents(duel);
+        if (cmtEvents.length && !duel.over && duel.time - cmtLastMidT >= 8) {
+          cmtLastMidT = duel.time;
+          sayBeat('mid', pick(TAUNTS.duel, cosmetic));
+        }
+      }
+
       for (const ev of duel.events) {
         if (ev === 'blip') sfx.blip();
         else if (ev === 'zap') sfx.zap();
@@ -718,7 +794,7 @@ function tick(dt: number): void {
         );
       }
 
-      if (!mp && !quipShown && duel.time > 18 && warnT <= 0) {
+      if (!mp && !quipShown && !commentaryOn() && duel.time > 18 && warnT <= 0) {
         quipShown = true;
         ui.taunt.textContent = pick(TAUNTS.duel, cosmetic);
       }
@@ -783,6 +859,12 @@ function tick(dt: number): void {
         }
       }
       fmtCash();
+
+      if (shock.outcome && !shockBeatDone) {
+        shockBeatDone = true;
+        cmtEvents.push(`${names[shock.victim]} ${shock.outcome.toUpperCase()}`);
+        sayBeat('shock', pick(shock.victim === 'p' ? TAUNTS.playerShock : TAUNTS.croupierShock, cosmetic));
+      }
 
       if (shock.outcome === 'release' || shock.outcome === 'collapse') {
         const iLost = shock.victim === my();
@@ -883,6 +965,14 @@ netOn((m: NetMsg) => {
         if (mine !== undefined && mine !== m.sum) {
           ui.taunt.textContent = 'SYNC DRIFT DETECTED — RESULT MAY DIVERGE';
         }
+      }
+      break;
+    }
+    case 'mp-say': {
+      // Host's cosmetic commentary line; display only.
+      if (mp && mp.role === 'guest' && m.sid === mp.seed) {
+        const line = acceptSay(m);
+        if (line) showLine(line);
       }
       break;
     }
