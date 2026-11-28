@@ -40,6 +40,10 @@ let globe: THREE.Group;
 let shakeT = 0;
 let shakeMag = 0;
 let aspect = 1.5;
+// Half-height of the view in world units. The table is laid out for 3:2; on
+// anything narrower (portrait phones, 4:3 tablets) widen the vertical extent
+// instead so the full width of the table stays on screen.
+let viewY = VIEW_Y;
 let introP: number | null = null;
 
 // Shared materials — one per colour, reused by every pooled object.
@@ -257,25 +261,34 @@ export function initRender(canvas: HTMLCanvasElement): void {
 
   resize();
   window.addEventListener('resize', resize);
+  window.addEventListener('orientationchange', () => setTimeout(resize, 150));
+  // Catches layout changes the window events miss (mobile toolbars, dvh).
+  if (typeof ResizeObserver === 'function') new ResizeObserver(() => resize()).observe(canvas);
 }
 
+let lastW = 0;
+let lastH = 0;
 export function resize(): void {
   const c = renderer.domElement;
   const w = c.clientWidth || 800;
   const h = c.clientHeight || 533;
+  if (w === lastW && h === lastH) return;
+  lastW = w;
+  lastH = h;
   aspect = w / h;
+  viewY = aspect >= 1.5 ? VIEW_Y : (VIEW_Y * 1.5) / aspect;
   renderer.setSize(w, h, false);
   composer.setSize(w, h);
-  camera.left = -VIEW_Y * aspect;
-  camera.right = VIEW_Y * aspect;
-  camera.top = VIEW_Y;
-  camera.bottom = -VIEW_Y;
+  camera.left = -viewY * aspect;
+  camera.right = viewY * aspect;
+  camera.top = viewY;
+  camera.bottom = -viewY;
   camera.updateProjectionMatrix();
   crtPass.uniforms.res.value.set(w, h);
 }
 
 export function ndcToWorld(nx: number, ny: number): { x: number; y: number } {
-  return { x: nx * VIEW_Y * aspect, y: ny * VIEW_Y };
+  return { x: nx * viewY * aspect, y: ny * viewY };
 }
 
 export function showAttract(on: boolean): void {

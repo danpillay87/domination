@@ -11,7 +11,11 @@ let noiseBuf: AudioBuffer | null = null; // shared — never re-allocated per hi
 let muted = false;
 
 export function initAudio(): void {
-  if (ctx) return;
+  if (ctx) {
+    // iOS/Android start (or re-suspend) the context until a user gesture resumes it.
+    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    return;
+  }
   ctx = new AudioContext();
   const comp = ctx.createDynamicsCompressor();
   comp.threshold.value = -20;

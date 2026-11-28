@@ -372,7 +372,7 @@ function finishMatch(won: boolean, headline: string): void {
   matchWon = won;
   fmtCash();
   ui.center.textContent = `${headline}\n${won ? 'THE WORLD IS YOURS' : mp ? 'THE TABLE IS LOST' : 'DOMINATION: LARGO'}`;
-  ui.sub.textContent = 'PRESS ENTER TO PLAY AGAIN';
+  ui.sub.textContent = IS_TOUCH ? 'TAP TO PLAY AGAIN' : 'PRESS ENTER TO PLAY AGAIN';
   ui.help.textContent = `FINAL — ${names.p} ${dollars(cash.p)} · ${names.l} ${dollars(cash.l)}`;
   if (won) sfx.win();
   recordMatch(names[my()], names[my() === 'p' ? 'l' : 'p'], won, won ? cash[my()] : 0);
@@ -440,6 +440,7 @@ function tick(dt: number): void {
         break;
       }
       if (attractMode === 'title') {
+        if (IS_TOUCH) consumeTouchFire(); // stray table taps on the title mean nothing
         setTxt(ui.center, ledgerText ?? 'DOMINATION');
         setTxt(
           ui.sub,
@@ -453,12 +454,14 @@ function tick(dt: number): void {
                 ? `ENTER TABLE CODE: ${codeBuf}${'·'.repeat(4 - codeBuf.length)}`
                 : mpWait === 'joining'
                   ? `SEEKING TABLE ${codeBuf}…`
-                  : 'PRESS ENTER',
+                  : IS_TOUCH
+                    ? '' // the tappable menu replaces the prompt
+                    : 'PRESS ENTER',
         );
         setTxt(ui.taunt, '');
         setTxt(
           ui.help,
-          `ENTER: VS LARGO · H: HOW TO PLAY · O: HOST · J: JOIN · N: NAME (${playerName}) · G: ${
+          IS_TOUCH ? '' : `ENTER: VS LARGO · H: HOW TO PLAY · O: HOST · J: JOIN · N: NAME (${playerName}) · G: ${
             signedIn() ? 'SIGNED IN ◉' : 'SIGN IN'
           } · L: LEDGER · M: MUTE · C: CRT · LINK: ${netMode() === 'supabase' ? 'GLOBAL ◉' : 'LOCAL RELAY'}`,
         );
@@ -473,7 +476,7 @@ function tick(dt: number): void {
       } else if (demo) {
         $('joinInfo').style.display = 'none';
         setTxt(ui.center, '');
-        setTxt(ui.sub, 'DEMONSTRATION — PRESS ENTER');
+        setTxt(ui.sub, IS_TOUCH ? 'DEMONSTRATION — TAP FOR THE MENU' : 'DEMONSTRATION — PRESS ENTER');
         const inputs: Record<Side, SideInputs> = {
           p: demo.aiP.think(demo.duel),
           l: demo.aiL.think(demo.duel),
@@ -485,7 +488,7 @@ function tick(dt: number): void {
           `${demo.round.name} — ${dollars(demo.round.stake)}` +
             `<span class="stake">DEMO ${demo.duel.strikes.p} — ${demo.duel.strikes.l} · ${left.toFixed(0)}s</span>`,
         );
-        if (demo.duel.over || phaseT > 30) {
+        if (demo.duel.over || phaseT > 30 || (IS_TOUCH && consumeTouchFire())) {
           demo = null;
           attractMode = 'title';
           showAttract(true);
@@ -798,7 +801,10 @@ function tick(dt: number): void {
       break;
     }
     case 'over': {
-      if (pressed('enter') && phaseT > 1) {
+      // Touch has no Enter key: a tap on the table plays again (taps in the
+      // first second are swallowed so a held grip doesn't skip the result).
+      const tap = IS_TOUCH && consumeTouchFire();
+      if ((pressed('enter') || tap) && phaseT > 1) {
         if (mp) {
           // Back to the title — a fresh table needs a fresh handshake.
           leaveMp();
@@ -892,6 +898,14 @@ fmtCash();
 // grip.html don't exist on the published build).
 // Touch devices: tappable menu, on-screen shield/launch, native prompts for text.
 if (IS_TOUCH) {
+  document.body.classList.add('touch');
+  const rulesQ = document.querySelectorAll('#rules .q');
+  rulesQ[rulesQ.length - 1].textContent = 'TAP TO CLOSE';
+  // Portrait shows a rotate hint; tapping it plays upright (rotation-locked phones).
+  $('rotate').addEventListener('click', () => {
+    initAudio();
+    document.body.classList.add('upright');
+  });
   initTouch(canvas);
   document.querySelectorAll<HTMLButtonElement>('#touchMenu .tbtn').forEach((btn) => {
     btn.addEventListener('click', () => {

@@ -92,6 +92,10 @@ export function initInput(c: HTMLCanvasElement, onFirstInteract: () => void): vo
     mouse.fired = true;
     first();
   });
+  // Touch play calls preventDefault on the canvas, so no mousedown follows a
+  // tap: unlock audio on the raw touch instead (every touch, so a suspended
+  // context is resumed inside a gesture).
+  window.addEventListener('touchstart', () => onFirstInteract(), { passive: true, capture: true });
   window.addEventListener('blur', () => keys.clear());
 }
 

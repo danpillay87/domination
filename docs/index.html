@@ -2,7 +2,11 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
+  <meta name="theme-color" content="#060403" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>DOMINATION</title>
   <style>
     :root {
@@ -99,6 +103,7 @@
       box-shadow: 0 0 30px -8px var(--amber); color: #cdb87a;
       font-size: clamp(10px, 1.75vmin, 16px); line-height: 1.75; letter-spacing: 0.08em;
       text-align: left;
+      max-height: 94%; overflow-y: auto; overscroll-behavior: contain;
     }
     #rules b { display: block; text-align: center; color: var(--amber); letter-spacing: 0.4em; margin-bottom: 0.8em; font-weight: normal; font-size: 1.25em; }
     #rules p { margin: 0.55em 0; }
@@ -132,12 +137,40 @@
     #launchBtn { color: var(--p2); border-color: var(--p2); }
     #rotate {
       position: fixed; inset: 0; z-index: 50; display: none;
-      align-items: center; justify-content: center; text-align: center;
+      flex-direction: column; align-items: center; justify-content: center; text-align: center;
       background: #060403; color: var(--amber);
       font-size: 5vmin; letter-spacing: 0.3em; line-height: 2;
     }
+    #rotate small { margin-top: 3em; font-size: 0.6em; color: #8a7a4a; letter-spacing: 0.2em; }
     @media (orientation: portrait) and (pointer: coarse) {
       #rotate { display: flex; }
+    }
+    body.upright #rotate { display: none; }
+
+    /* Phones and tablets: the whole screen is the table — no bezel, no 3:2 letterbox. */
+    body.touch { -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; overscroll-behavior: none; }
+    body.touch #frame {
+      width: 100vw; height: 100vh; height: 100dvh; aspect-ratio: auto;
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+      border: 0; border-radius: 0; box-shadow: none; background: #000;
+    }
+    body.touch #crt, body.touch #scanfx { border-radius: 0; }
+    body.touch #joinInfo { display: none !important; } /* QR is for joining FROM a phone */
+    body.touch .cash { bottom: calc(5% + clamp(52px, 11vmin, 76px) + 8px); }
+    body.touch #rules { width: min(92%, 880px); padding: 1.2em 1.4em; touch-action: pan-y; }
+    body.touch .tbtn { min-height: 44px; }
+    body.touch .endwrap .tag { white-space: nowrap; }
+    @media (max-height: 520px) {
+      body.touch #touchMenu { bottom: 10%; gap: 6px; }
+      body.touch .tbtn { padding: 0.5em 0.8em; font-size: 11px; min-height: 36px; }
+    }
+    @media (orientation: portrait) {
+      body.touch .endwrap { width: 40%; top: 9%; }
+      body.touch .endwrap .tag { font-size: 8px; letter-spacing: 0.08em; white-space: nowrap; }
+      body.touch #marquee { font-size: 11px; letter-spacing: 0.2em; }
+      body.touch #centerMsg { font-size: 7vw; letter-spacing: 0.25em; }
+      body.touch #touchMenu { bottom: 16%; }
+      body.touch #taunt { bottom: 17%; padding: 0 4%; }
     }
     @media (max-height: 520px) {
       .endwrap { top: 24%; width: 17%; }
@@ -152,7 +185,7 @@
       mix-blend-mode: multiply;
     }
   </style>
-  <script type="module" crossorigin src="/domination/assets/index-pOm5TREN.js"></script>
+  <script type="module" crossorigin src="/domination/assets/index-BwkQgKBm.js"></script>
 </head>
 <body>
   <div id="frame">
@@ -208,6 +241,6 @@
       </div>
     </div>
   </div>
-  <div id="rotate">ROTATE FOR<br/>THE TABLE</div>
+  <div id="rotate"><span>ROTATE FOR<br/>THE TABLE</span><small>OR TAP TO PLAY UPRIGHT</small></div>
 </body>
 </html>
