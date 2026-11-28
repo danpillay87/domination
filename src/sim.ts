@@ -55,7 +55,7 @@ export interface DuelState {
   spawnIn: number;
   nextId: number;
   pvp: boolean; // human vs human — no scripted crack
-  crackTimer: number; // round-3 Largo endurance crack
+  crackTimer: number; // round-3 house endurance crack
   over: boolean;
   loser: Side | null;
   reason: 'missile' | 'time' | 'crack' | null;
@@ -243,7 +243,7 @@ export function step(
     if (s.explosions[i].age > 0.5) s.explosions.splice(i, 1);
   }
 
-  // Final round: Largo's nerve can crack if 007 sustains a clear lead.
+  // Final round: the house's nerve can crack if the player sustains a clear lead.
   if (!s.pvp && roundIdx === 3 && s.strikes.p - s.strikes.l >= 2) {
     s.crackTimer += dt;
     if (s.crackTimer > 6) {
