@@ -1,4 +1,4 @@
-// Google sign-in (Supabase Auth) + the World Domination Ledger.
+// Google sign-in (Supabase Auth) + the Last Grip ledger.
 // Playing never requires sign-in; the ledger only records signed-in players.
 
 import { getSupa } from './net';

@@ -105,7 +105,7 @@ Three tiers, escalating commitment. **Never DIY a shock circuit** — tier 3 onl
 
 - **Tier 0 — rumble (already in v1):** Gamepad Haptics API, intensity ∝ stake. Free.
 - **Tier 1 — vibration grips:** ESP32 + 2 coin/ERM motors per player epoxied into 3D-printed grip
-  handles (one pair per player, like the film's consoles). Browser talks to the ESP32 over
+  handles (one pair per player). Browser talks to the ESP32 over
   **Web Serial** (Chrome, zero install) or a 20-line WebSocket bridge. PWM intensity 0–100.
   Cheap (~£15/player), startling enough, zero risk.
 - **Tier 2 — the real deal, done safely:** an **off-the-shelf TENS/EMS unit** (medically
@@ -150,7 +150,7 @@ Use **Supabase** (already in the toolbelt — MCP, auth patterns, RLS habits all
 - **Screen-burn easter egg** — leave attract mode running 10 min and the globe "burns in".
 - **Coin-up** — press a key to "insert coin", mechanical clunk sample, credits counter.
 - **Replay theatre** — deterministic sim = free replays; save the $325,000 round, share the file.
-- **Unlockable palettes** — green phosphor, amber monochrome.
+- **Unlockable palettes** — green phosphor, cool-white monochrome.
 - **Reachy integration gag** — Reachy announces rounds at the table like a croupier.
 
 ## Naming and originality

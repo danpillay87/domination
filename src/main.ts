@@ -349,7 +349,7 @@ function endRound(loser: Side, reason: DuelState['reason']): void {
     outcome: null,
     rumbleAt: 0,
   };
-  ui.flash.style.background = loser === my() ? '#FF1E3C' : '#FF5C7A';
+  ui.flash.style.background = loser === my() ? '#FF1E3C' : '#FF3D7F';
   sendShock(loser, roundIdx, 3000);
   ui.center.textContent =
     loser === my() ? `${r.name} FALLS TO ${oppName()}` : `${r.name} IS YOURS`;

@@ -1,5 +1,5 @@
 // Stylized vector outlines, unit space roughly [-1,1]² — scaled onto the map plane at runtime.
-// Canon stakes ladder from the film: $9,000 → $16,000 → $42,000 → the world at $325,000.
+// Stakes ladder: $9,000 → $16,000 → $42,000 → the world at $325,000.
 // Each match draws its early countries from per-rung pools (deterministic from the match seed,
 // so multiplayer clients build identical ladders).
 
