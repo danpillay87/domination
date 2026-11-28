@@ -8,7 +8,7 @@ the game playable — none depends on a later one.
 
 | Phase | What | Effort |
 |---|---|---|
-| 1 | Retest on real phones + rename to an original name and look | 1.5–2 days |
+| 1 | Rename to an original name and look (done); real-phone retest still to do | 1.5–2 days |
 | 2 | Visual pass: modern globe, WebGPU bloom | 3–4 days |
 | 3 | Live commentator (Claude) — the sim AI still plays | 2–3 days |
 | 4 | Tournament night, replays, double-or-quits | 4–5 days |
@@ -16,27 +16,9 @@ the game playable — none depends on a later one.
 
 ---
 
-## Phase 1 — retest, then rename (1.5–2 days)
+## Phase 1 — rename and original identity: DONE
 
-**Why first:** the game is already public on GitHub Pages, and it still wears the film: `LARGO`,
-`007`, "Mr. Bond" taunts, the 1983 casino quote, the "Largo Edition" name. `PLAN.md`'s own IP note
-says rename before going public — that moment has passed.
-
-1. **Real-device retest (0.5 day).** iPhone Safari + an Android Chrome phone, both orientations,
-   rotation lock on and off. Check: first-tap audio, announcer clips (iOS blocks `Audio.play()`
-   outside a tap — may need a one-time unlock clip), the hold-screen grip during a shock,
-   2-player via table code across two phones, Google sign-in redirect on mobile.
-   Add "Add to Home Screen" manifest + icon so it launches full-screen with no browser bars.
-2. **Rename (1 day).** Pick an original name (working shortlist: *Hold the Line*, *Last Grip*,
-   *Stake the World*, *Sovereign*). Replace every film-lifted string — about 40 hits across
-   `src/` and `index.html` — with original characters (e.g. a house champion called *THE
-   CROUPIER* instead of LARGO; the player is just their arcade name, never 007). Rewrite all taunts
-   and the rules card in our own words. Re-record announcer lines only where they say a lifted name.
-3. **Own look (0.5 day).** New palette and logotype so the vector style is ours, not a film still.
-   Move the repo/Pages path when the name is settled (redirect page left at `/domination/`).
-
-**Done when:** a stranger can play a full ladder on a phone with sound, and nothing on screen
-or in the repo quotes the film.
+Done on `mobile-polish`: game is LAST GRIP, opponent is THE CROUPIER, new taunts, rules card, palette and logotype. The path move to `/last-grip/` is pending Dan (needs GitHub repo rename and sign-in redirect allow-list); the real-phone retest and home-screen manifest are still to do.
 
 ## Phase 2 — visual pass (3–4 days)
 

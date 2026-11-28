@@ -7,7 +7,7 @@ import {
   newDuel, step, mulberry32,
   type DuelState, type Side, type SideInputs,
 } from './sim';
-import { Largo, TAUNTS, pick } from './ai';
+import { Croupier, TAUNTS, pick } from './ai';
 import {
   initRender, showAttract, buildRound, drawFrame, ndcToWorld, shake, resize, setIntro, setCrt,
   renderStats,
@@ -58,7 +58,9 @@ let matchRounds: Round[] = [];
 let cash: Record<Side, number> = { p: 0, l: 0 };
 let endurance: Record<Side, number> = { p: 100, l: 100 };
 let duel: DuelState | null = null;
-let largo: Largo | null = null;
+let croupier: Croupier | null = null;
+// Cosmetic RNG for taunt picks - kept off the sim RNG so the sim stream never depends on taunts.
+const cosmetic = (): number => Math.random();
 let rng = mulberry32(7);
 let presses = new Set<string>();
 let pressSeq: string[] = []; // ordered, duplicates kept — text entry needs both
@@ -72,21 +74,21 @@ let shock: {
 } | null = null;
 let matchWon = false;
 let warnT = 0; // "missile inbound" banner countdown
-let prevLargoAmmo = 2;
+let prevCroupierAmmo = 2;
 let lastBeepSecond = -1;
 let quipShown = false;
 
 // Attract: cycle title globe ↔ AI-vs-AI demonstration, like a real cabinet.
 let attractMode: 'title' | 'demo' = 'title';
-let demo: { duel: DuelState; aiP: Largo; aiL: Largo; rng: () => number; round: Round } | null = null;
+let demo: { duel: DuelState; aiP: Croupier; aiL: Croupier; rng: () => number; round: Round } | null = null;
 
 // Gamepad reticle lives in world coords; last-moved device owns the reticle.
 const padRet = { x: 0, y: 0 };
 let lastDevice: 'mouse' | 'pad' = 'mouse';
 let currentReticle: { x: number; y: number } | null = null;
 
-// Multiplayer: lockstep over the relay. Host plays 007 (bottom), guest plays
-// LARGO's seat (top). Inputs for tick T are exchanged at T - INPUT_DELAY.
+// Multiplayer: lockstep over the relay. Host plays the bottom seat, guest plays
+// the Croupier's seat (top). Inputs for tick T are exchanged at T - INPUT_DELAY.
 const INPUT_DELAY = 8; // ticks of input latency budget — covers cloud-relay RTT + send cadence
 const REDUNDANCY = 12; // each input message carries this many trailing ticks — heals dropped messages
 let mp: { role: 'host' | 'guest'; mySide: Side; seed: number } | null = null;
@@ -113,7 +115,7 @@ function my(): Side {
 }
 
 function oppName(): string {
-  return mp ? names[my() === 'p' ? 'l' : 'p'] : 'LARGO';
+  return mp ? names[my() === 'p' ? 'l' : 'p'] : 'CROUPIER';
 }
 
 const NEUTRAL: SideInputs = { shieldDir: 0, fireAt: null, launch: false };
@@ -137,7 +139,7 @@ function beginMpMatch(role: 'host' | 'guest', seed: number, opponentName?: strin
   matchWon = false;
   demo = null;
   attractMode = 'title';
-  ui.flash.style.background = '#ff2200';
+  ui.flash.style.background = '#FF1E3C';
   ui.flash.style.opacity = '0';
   rng = mulberry32(seed);
   matchRounds = buildLadder(rng); // identical on both clients — same seed
@@ -184,12 +186,14 @@ function setRules(open: boolean): void {
 // Player identity — arcade name entry, persisted. Sign-in can layer on later.
 let playerName: string = (() => {
   try {
-    return (localStorage.getItem('dom.name') || '007').slice(0, 8);
+    const n = localStorage.getItem('dom.name');
+    // A stored legacy default counts as unset.
+    return !n || n === '007' ? 'GUEST' : n.slice(0, 8);
   } catch {
-    return '007';
+    return 'GUEST';
   }
 })();
-let names: Record<Side, string> = { p: '007', l: 'LARGO' };
+let names: Record<Side, string> = { p: 'GUEST', l: 'CROUPIER' };
 let naming = false;
 let nameBuf = '';
 
@@ -242,7 +246,7 @@ function fmtCash(): void {
 function startMatch(): void {
   mpWait = null;
   stopHello();
-  names = { p: playerName, l: 'LARGO' };
+  names = { p: playerName, l: 'CROUPIER' };
   setEnduranceTags();
   roundIdx = 0;
   cash = { p: 0, l: 0 };
@@ -250,7 +254,7 @@ function startMatch(): void {
   matchWon = false;
   demo = null;
   attractMode = 'title';
-  ui.flash.style.background = '#ff2200';
+  ui.flash.style.background = '#FF1E3C';
   ui.flash.style.opacity = '0';
   rng = mulberry32((Math.random() * 1e9) | 0); // match seed; sim itself stays deterministic per seed
   matchRounds = buildLadder(rng);
@@ -262,8 +266,8 @@ function makeDemo(): void {
   const round = buildLadder(seed)[0];
   demo = {
     duel: newDuel(round, 1, seed),
-    aiP: new Largo('p', 1, seed),
-    aiL: new Largo('l', 1, seed),
+    aiP: new Croupier('p', 1, seed),
+    aiL: new Croupier('l', 1, seed),
     rng: seed,
     round,
   };
@@ -275,7 +279,7 @@ function startRound(): void {
   $('joinInfo').style.display = 'none';
   const r = matchRounds[roundIdx];
   duel = newDuel(r, roundIdx, rng, !!mp);
-  largo = new Largo('l', roundIdx, rng);
+  croupier = new Croupier('l', roundIdx, rng);
   duelTick = 0;
   stallT = 0;
   mpShockResult = null;
@@ -296,16 +300,16 @@ function startRound(): void {
       ? 'THE FINAL TABLE — FOR THE REST OF THE WORLD'
       : ''
     : roundIdx === 0
-      ? pick(TAUNTS.intro, rng)
+      ? pick(TAUNTS.intro, cosmetic)
       : roundIdx === 3
-        ? TAUNTS.finalRound[0]
+        ? pick(TAUNTS.finalRound, cosmetic)
         : '';
   ui.help.textContent = IS_TOUCH
     ? 'TAP: FIRE LASER · ◀ ▶: SHIELD · ▲: MISSILE · WHEN SHOCKED, HOLD THE SCREEN'
     : 'MOUSE: AIM+FIRE LASER · A/D: SHIELD · 1,2: MISSILES · NEVER RELEASE THE GRIPS';
   announceRound(r.name, `${r.name}. ${r.stake.toLocaleString('en-US')} dollars.`);
   warnT = 0;
-  prevLargoAmmo = 2;
+  prevCroupierAmmo = 2;
   lastBeepSecond = -1;
   quipShown = false;
   setIntro(0);
@@ -328,10 +332,10 @@ function endRound(loser: Side, reason: DuelState['reason']): void {
   const winner: Side = loser === 'p' ? 'l' : 'p';
 
   if (reason === 'crack') {
-    // Largo releases his grips mid-game — instant match win.
+    // The Croupier folds mid-game — instant match win.
     cash.p += r.stake;
-    ui.taunt.textContent = TAUNTS.crack[0];
-    finishMatch(true, 'LARGO RELEASES HIS GRIPS');
+    ui.taunt.textContent = pick(TAUNTS.crack, cosmetic);
+    finishMatch(true, 'THE HOUSE FOLDS');
     return;
   }
 
@@ -345,7 +349,7 @@ function endRound(loser: Side, reason: DuelState['reason']): void {
     outcome: null,
     rumbleAt: 0,
   };
-  ui.flash.style.background = loser === my() ? '#ff2200' : '#ff7a00';
+  ui.flash.style.background = loser === my() ? '#FF1E3C' : '#FF5C7A';
   sendShock(loser, roundIdx, 3000);
   ui.center.textContent =
     loser === my() ? `${r.name} FALLS TO ${oppName()}` : `${r.name} IS YOURS`;
@@ -358,8 +362,8 @@ function endRound(loser: Side, reason: DuelState['reason']): void {
   ui.taunt.textContent = mp
     ? ''
     : loser === 'p'
-      ? pick(TAUNTS.playerShock, rng)
-      : pick(TAUNTS.largoShock, rng);
+      ? pick(TAUNTS.playerShock, cosmetic)
+      : pick(TAUNTS.croupierShock, cosmetic);
   startAlarm();
   setPhase('shock');
 }
@@ -371,7 +375,7 @@ function finishMatch(won: boolean, headline: string): void {
   ui.flash.style.opacity = '0';
   matchWon = won;
   fmtCash();
-  ui.center.textContent = `${headline}\n${won ? 'THE WORLD IS YOURS' : mp ? 'THE TABLE IS LOST' : 'DOMINATION: LARGO'}`;
+  ui.center.textContent = `${headline}\n${won ? 'THE TABLE IS YOURS' : mp ? 'THE TABLE IS LOST' : 'THE HOUSE WINS'}`;
   ui.sub.textContent = IS_TOUCH ? 'TAP TO PLAY AGAIN' : 'PRESS ENTER TO PLAY AGAIN';
   ui.help.textContent = `FINAL — ${names.p} ${dollars(cash.p)} · ${names.l} ${dollars(cash.l)}`;
   if (won) sfx.win();
@@ -441,7 +445,7 @@ function tick(dt: number): void {
       }
       if (attractMode === 'title') {
         if (IS_TOUCH) consumeTouchFire(); // stray table taps on the title mean nothing
-        setTxt(ui.center, ledgerText ?? 'DOMINATION');
+        setTxt(ui.center, ledgerText ?? '');
         setTxt(
           ui.sub,
           ledgerText
@@ -461,7 +465,7 @@ function tick(dt: number): void {
         setTxt(ui.taunt, '');
         setTxt(
           ui.help,
-          IS_TOUCH ? '' : `ENTER: VS LARGO · H: HOW TO PLAY · O: HOST · J: JOIN · N: NAME (${playerName}) · G: ${
+          IS_TOUCH ? '' : `ENTER: VS CROUPIER · H: HOW TO PLAY · O: HOST · J: JOIN · N: NAME (${playerName}) · G: ${
             signedIn() ? 'SIGNED IN ◉' : 'SIGN IN'
           } · L: LEDGER · M: MUTE · C: CRT · LINK: ${netMode() === 'supabase' ? 'GLOBAL ◉' : 'LOCAL RELAY'}`,
         );
@@ -501,7 +505,7 @@ function tick(dt: number): void {
           if (/^[a-z0-9]$/.test(k) && nameBuf.length < 8) nameBuf += k.toUpperCase();
           else if (k === 'backspace') nameBuf = nameBuf.slice(0, -1);
           else if (k === 'enter') {
-            playerName = nameBuf || '007';
+            playerName = nameBuf || 'GUEST';
             try {
               localStorage.setItem('dom.name', playerName);
             } catch {}
@@ -548,13 +552,13 @@ function tick(dt: number): void {
       if (pressed('l')) {
         if (ledgerText) ledgerText = null;
         else {
-          ledgerText = 'WORLD DOMINATION LEDGER\nCONSULTING THE HOUSE…';
+          ledgerText = 'THE LAST GRIP LEDGER\nCONSULTING THE HOUSE…';
           void topLedger().then((rows) => {
             ledgerText =
-              'WORLD DOMINATION LEDGER\n' +
+              'THE LAST GRIP LEDGER\n' +
               (rows.length
                 ? rows.map((r, i) => `${i + 1}. ${r.player} — ${dollars(r.career_winnings)} (${r.wins}W)`).join('\n')
-                : 'NO CONQUERORS YET');
+                : 'NO ONE HAS HELD ON YET');
           });
         }
       }
@@ -570,7 +574,7 @@ function tick(dt: number): void {
         if (pressed('n')) {
           if (!mpWait) {
             naming = true;
-            nameBuf = playerName === '007' ? '' : playerName;
+            nameBuf = playerName === 'GUEST' ? '' : playerName;
           }
         } else if (pressed('o')) {
           if (mpWait === 'hosting') {
@@ -606,7 +610,7 @@ function tick(dt: number): void {
       break;
     }
     case 'duel': {
-      if (!duel || !largo) break;
+      if (!duel || !croupier) break;
       const r = matchRounds[roundIdx];
       const pad = pollPad();
       if (mouse.moved) {
@@ -670,7 +674,7 @@ function tick(dt: number): void {
         stallResendAt = 0;
         inputs = { p: a, l: b };
       } else {
-        inputs = { p: myIn, l: largo.think(duel) };
+        inputs = { p: myIn, l: croupier.think(duel) };
       }
       step(duel, SIM_DT, inputs, roundIdx, rng);
       duelTick++;
@@ -701,8 +705,8 @@ function tick(dt: number): void {
 
       // Opponent launched — warn the defender.
       const oppSide: Side = my() === 'p' ? 'l' : 'p';
-      if (duel.ammo[oppSide] < prevLargoAmmo) {
-        prevLargoAmmo = duel.ammo[oppSide];
+      if (duel.ammo[oppSide] < prevCroupierAmmo) {
+        prevCroupierAmmo = duel.ammo[oppSide];
         warnT = 1.4;
         sfx.warn();
       }
@@ -716,7 +720,7 @@ function tick(dt: number): void {
 
       if (!mp && !quipShown && duel.time > 18 && warnT <= 0) {
         quipShown = true;
-        ui.taunt.textContent = pick(TAUNTS.duel, rng);
+        ui.taunt.textContent = pick(TAUNTS.duel, cosmetic);
       }
 
       const left = Math.max(0, duel.duration - duel.time);
@@ -790,7 +794,7 @@ function tick(dt: number): void {
             ? shock.outcome === 'release'
               ? 'YOUR OPPONENT RELEASES'
               : 'YOUR OPPONENT COLLAPSES'
-            : 'LARGO COLLAPSES';
+            : 'THE CROUPIER COLLAPSES';
         finishMatch(!iLost, headline);
         shock = null;
         break;
@@ -819,6 +823,8 @@ function tick(dt: number): void {
     }
   }
 
+  // The CSS logotype stands in for the title text.
+  setDisp($('logo'), phase === 'attract' && attractMode === 'title' && !ledgerText && !rulesOpen ? 'flex' : 'none');
   fmtCash();
 }
 
@@ -959,7 +965,7 @@ fetch('/grip-info')
     return QRCode.toCanvas($('joinQr') as HTMLCanvasElement, url, {
       width: 92,
       margin: 1,
-      color: { dark: '#ffd24aff', light: '#00000000' },
+      color: { dark: '#F4F1DEff', light: '#00000000' },
     });
   })
   .catch(() => {});

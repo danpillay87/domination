@@ -3,17 +3,17 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#0a0806" />
-  <title>DOMINATION — GRIP STATION</title>
+  <meta name="theme-color" content="#07060D" />
+  <title>LAST GRIP — GRIP STATION</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-    html, body { height: 100%; background: #0a0806; overflow: hidden; touch-action: none; }
+    html, body { height: 100%; background: #07060D; overflow: hidden; touch-action: none; }
     body {
       font-family: "Consolas", "Courier New", monospace;
-      color: #ffd24a;
+      color: #F4F1DE;
       display: flex; flex-direction: column; align-items: center; justify-content: center;
       gap: 4vh; text-align: center; user-select: none; -webkit-user-select: none;
-      background: radial-gradient(ellipse at center, #14100a 0%, #060403 80%);
+      background: radial-gradient(ellipse at center, #14121F 0%, #07060D 80%);
     }
     body::after {
       content: ''; position: fixed; inset: 0; pointer-events: none;
@@ -26,8 +26,8 @@
       background: none; border: 1px solid currentColor; border-radius: 12px;
       text-shadow: 0 0 10px currentColor; box-shadow: 0 0 14px -4px currentColor;
     }
-    #pickP { color: #2ee6ff; }
-    #pickL { color: #ff6a1f; }
+    #pickP { color: #5CF2C8; }
+    #pickL { color: #FF3D7F; }
     #gripZone {
       width: 64vw; height: 64vw; max-width: 70vh; max-height: 70vh; border-radius: 50%;
       border: 2px solid currentColor; display: none; align-items: center; justify-content: center;
@@ -36,17 +36,17 @@
     }
     #gripZone.held { background: radial-gradient(circle, rgba(255,255,255,0.12), transparent 70%); }
     #flash {
-      position: fixed; inset: 0; background: #ff2200; opacity: 0; pointer-events: none;
+      position: fixed; inset: 0; background: #FF1E3C; opacity: 0; pointer-events: none;
       transition: opacity 80ms linear;
     }
     #note { font-size: 3vw; color: #666; letter-spacing: 0.15em; padding: 0 8vw; }
   </style>
 </head>
 <body>
-  <h1>DOMINATION</h1>
+  <h1>LAST GRIP</h1>
   <div id="status">GRIP STATION</div>
-  <button class="btn" id="pickP">007</button>
-  <button class="btn" id="pickL">LARGO</button>
+  <button class="btn" id="pickP">BOTTOM SEAT</button>
+  <button class="btn" id="pickL">TOP SEAT</button>
   <div id="gripZone">HOLD</div>
   <div id="note"></div>
   <div id="flash"></div>
@@ -123,8 +123,8 @@
       setInterval(() => send({ t: 'hello', player, held }), 5000);
     }
 
-    $('pickP').addEventListener('click', () => pick('p', '#2ee6ff'));
-    $('pickL').addEventListener('click', () => pick('l', '#ff6a1f'));
+    $('pickP').addEventListener('click', () => pick('p', '#5CF2C8'));
+    $('pickL').addEventListener('click', () => pick('l', '#FF3D7F'));
 
     const z = $('gripZone');
     for (const ev of ['touchstart', 'mousedown']) z.addEventListener(ev, (e) => { e.preventDefault(); setHeld(true); });

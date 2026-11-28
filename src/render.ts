@@ -14,10 +14,10 @@ import {
 } from './sim';
 
 export const COL = {
-  p: 0x2ee6ff,
-  l: 0xff6a1f,
-  amber: 0xffd24a,
-  grid: 0x0e2c42,
+  p: 0x5cf2c8,
+  l: 0xff3d7f,
+  accent: 0xf4f1de,
+  grid: 0x1b1638,
   white: 0xffffff,
 };
 
@@ -50,7 +50,7 @@ let introP: number | null = null;
 const mat = {
   p: new THREE.LineBasicMaterial({ color: COL.p }),
   l: new THREE.LineBasicMaterial({ color: COL.l }),
-  amber: new THREE.LineBasicMaterial({ color: COL.amber }),
+  accent: new THREE.LineBasicMaterial({ color: COL.accent }),
   white: new THREE.LineBasicMaterial({ color: COL.white }),
   grid: new THREE.LineBasicMaterial({ color: COL.grid }),
 };
@@ -139,7 +139,7 @@ function buildPools(parent: THREE.Group): void {
 
   for (let i = 0; i < POOL.targets; i++) {
     const ring = new THREE.LineLoop(circle32, mat.white);
-    const inner = new THREE.LineLoop(circle12, mat.amber);
+    const inner = new THREE.LineLoop(circle12, mat.accent);
     for (const o of [ring, inner]) {
       o.visible = false;
       o.frustumCulled = false;
@@ -215,7 +215,7 @@ export function initRender(canvas: HTMLCanvasElement): void {
   renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(1.5, window.devicePixelRatio));
   scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x01030a);
+  scene.background = new THREE.Color(0x07060d);
   camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
   camera.position.z = 5;
 
@@ -240,7 +240,7 @@ export function initRender(canvas: HTMLCanvasElement): void {
   for (let lat = -60; lat <= 60; lat += 30) {
     const phi = (lat * Math.PI) / 180;
     const ring = new THREE.LineLoop(unitCircleGeo(48), new THREE.LineBasicMaterial({
-      color: COL.amber, transparent: true, opacity: 0.65,
+      color: COL.accent, transparent: true, opacity: 0.65,
     }));
     ring.scale.setScalar(R * Math.cos(phi));
     ring.rotation.x = Math.PI / 2;
@@ -321,7 +321,7 @@ export function buildRound(outline: [number, number][]): void {
   staticGroup.add(new THREE.LineSegments(gridGeo, mat.grid));
 
   // Country
-  staticGroup.add(line(outline, COL.amber, true, 0.01));
+  staticGroup.add(line(outline, COL.accent, true, 0.01));
 
   // Bases: chevrons
   for (const side of ['p', 'l'] as Side[]) {

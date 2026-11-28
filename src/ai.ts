@@ -1,9 +1,9 @@
-// LARGO — confident, near-optimal early, human enough to beat.
+// THE CROUPIER — house dealer: composed, near-optimal early, human enough to beat.
 // Side-agnostic so the attract demo can run AI vs AI.
 
 import { angleFrom, type DuelState, type Side, type SideInputs } from './sim';
 
-export class Largo {
+export class Croupier {
   private nextFire = 1.5;
   private launchTimes: number[];
   private rng: () => number;
@@ -22,7 +22,7 @@ export class Largo {
     const me = this.side;
     const enemy: Side = me === 'p' ? 'l' : 'p';
 
-    // Laser: react to targets that have lived past his reaction time.
+    // Laser: react to targets that have lived past its reaction time.
     // Beatable on Spain, frightening by the world round.
     const reaction = Math.max(0.5, 1.15 - this.roundIdx * 0.18);
     const accuracy = 0.3 + this.roundIdx * 0.16;
@@ -58,27 +58,36 @@ export class Largo {
   }
 }
 
+// The Croupier: a polite, unflappable house dealer. Talks about the table and the stake.
+// Picked with a cosmetic RNG (see main.ts) — never the sim RNG.
 export const TAUNTS = {
   intro: [
-    'I DESIGNED THIS GAME MYSELF. I HAVE YET TO MEET A WORTHY ADVERSARY.',
-    'YOU UNDERSTAND THE STAKES, MR. BOND. AND THE PRICE OF LOSING.',
+    'WELCOME TO THE TABLE. THE HOUSE IS PATIENT.',
+    'PLEASE, GET COMFORTABLE. THE STAKE IS ALREADY DOWN.',
+    'NO RUSH. THE HOUSE HAS ALL NIGHT.',
   ],
   playerShock: [
-    'PAIN, MR. BOND, CONCENTRATES THE MIND WONDERFULLY.',
-    'GENERALS FEEL NOTHING WHEN THEIR SOLDIERS FALL. WE ARE NOT SO FORTUNATE.',
-    'YOU MAY RELEASE THE GRIPS AT ANY TIME. AND LOSE.',
+    'THE HOUSE REGRETS NOTHING. DO HOLD ON, PLEASE.',
+    'A SMALL DEBT, SETTLED. THE GRIPS, IF YOU PLEASE.',
+    'LET GO WHENEVER YOU LIKE. THE HOUSE KEEPS THE STAKE.',
+    'THE PRICE IS NOW DUE. HOLD STEADY.',
   ],
-  largoShock: [
-    'A LUCKY ROUND. IT CHANGES NOTHING.',
-    'INTERESTING. FEW MEN HAVE MADE ME FEEL ANYTHING AT ALL.',
+  croupierShock: [
+    'A FAIR HIT. THE HOUSE NOTES IT AND CARRIES ON.',
+    'THIS ONE IS YOURS. THE HOUSE DOES NOT MIND.',
+    'HOW REFRESHING. DEAL THE NEXT ROUND.',
   ],
   duel: [
-    'THE WORLD BELONGS TO THOSE WHO CAN HOLD ON.',
-    'YOUR HAND IS TREMBLING, MR. BOND.',
-    'MAGNIFICENT, IS IT NOT? I NEVER TIRE OF IT.',
+    'STEADY NOW. THE HOUSE ENDURES.',
+    'ALL BETS ARE DOWN. DO RELAX.',
+    'THE ODDS FAVOUR THE PATIENT. THE HOUSE IS VERY PATIENT.',
+    'NO MORE BETS. THE TABLE IS CLOSED.',
   ],
-  finalRound: ['THEN LET US PLAY FOR THE ONLY STAKE THAT MATTERS.'],
-  crack: ['...ENOUGH. ENOUGH!'],
+  finalRound: [
+    'THE LAST HAND. THE HOUSE PLAYS FOR EVERYTHING.',
+    'ONE HAND REMAINS. THE STAKE IS THE WHOLE TABLE.',
+  ],
+  crack: ['THE HOUSE... WITHDRAWS. HOW UNUSUAL.'],
 } as const;
 
 export function pick(arr: readonly string[], rng: () => number): string {
