@@ -8,17 +8,30 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { loadCoastGlobe } from './globe';
 import {
   BASE, SHIELD_HALF, SHIELD_R, TARGET_R, forward, shieldPoint,
   type DuelState, type Side,
 } from './sim';
 
-export const COL = {
-  p: 0x5cf2c8,
-  l: 0xff3d7f,
+// Palette tokens (single source): p1 #5CF2C8, p2 #FF3D7F, accent #F4F1DE,
+// background #07060D, grid #1B1638, shock flash #FF1E3C.
+const PAL = {
+  p1: 0x5cf2c8,
+  p2: 0xff3d7f,
   accent: 0xf4f1de,
+  bg: 0x07060d,
   grid: 0x1b1638,
+  shock: 0xff1e3c,
+};
+
+export const COL = {
+  p: PAL.p1,
+  l: PAL.p2,
+  accent: PAL.accent,
+  grid: PAL.grid,
   white: 0xffffff,
+  shock: PAL.shock,
 };
 
 const VIEW_Y = 1.6;
@@ -31,6 +44,7 @@ let scene: THREE.Scene;
 let camera: THREE.OrthographicCamera;
 let composer: EffectComposer;
 let crtPass: ShaderPass;
+let bloom: UnrealBloomPass;
 
 let attractGroup: THREE.Group;
 let duelGroup: THREE.Group;
@@ -215,13 +229,13 @@ export function initRender(canvas: HTMLCanvasElement): void {
   renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(1.5, window.devicePixelRatio));
   scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x07060d);
+  scene.background = new THREE.Color(PAL.bg);
   camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
   camera.position.z = 5;
 
   composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(1024, 768), 1.15, 0.55, 0.0);
+  bloom = new UnrealBloomPass(new THREE.Vector2(1024, 768), BLOOM_STRENGTH, 0.55, 0.0);
   composer.addPass(bloom);
   crtPass = new ShaderPass(CRTShader);
   composer.addPass(crtPass);
@@ -260,10 +274,54 @@ export function initRender(canvas: HTMLCanvasElement): void {
   attractGroup.add(globe);
 
   resize();
+  // Coastlines load after first paint; the wireframe above is the placeholder/fallback.
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    void loadCoastGlobe(R, { coast: PAL.accent, graticule: PAL.grid }).then((coast) => {
+      if (!coast) return;
+      clearGroup(globe);
+      globe.add(coast);
+    });
+  }));
   window.addEventListener('resize', resize);
   window.addEventListener('orientationchange', () => setTimeout(resize, 150));
   // Catches layout changes the window events miss (mobile toolbars, dvh).
   if (typeof ResizeObserver === 'function') new ResizeObserver(() => resize()).observe(canvas);
+}
+
+// Bloom cost control. composer.setSize already gives UnrealBloomPass a half-res
+// first mip of the drawing buffer; level 1 halves that again (quarter res),
+// level 2 also drops strength, level 3 disables bloom. Never steps back up.
+const BLOOM_STRENGTH = 1.15;
+let bloomLevel = 0;
+let perfWindowStart = 0;
+let perfFrames = 0;
+let perfWarm = 0;
+let lastFrameT = 0;
+
+function applyBloomLevel(): void {
+  if (!bloom) return;
+  const size = renderer.getDrawingBufferSize(new THREE.Vector2());
+  const k = bloomLevel >= 1 ? 0.5 : 1;
+  bloom.setSize(Math.max(2, Math.round(size.x * k)), Math.max(2, Math.round(size.y * k)));
+  bloom.strength = bloomLevel >= 2 ? BLOOM_STRENGTH * 0.5 : BLOOM_STRENGTH;
+  bloom.enabled = bloomLevel < 3;
+}
+
+function watchFrameTime(): void {
+  const now = performance.now();
+  const dtMs = now - lastFrameT;
+  lastFrameT = now;
+  if (bloomLevel >= 3 || document.hidden || dtMs > 250) { perfWindowStart = 0; return; }
+  if (perfWarm < 30) { perfWarm++; return; } // skip shader-compile warm-up
+  if (!perfWindowStart) { perfWindowStart = now; perfFrames = 0; return; }
+  perfFrames++;
+  if (now - perfWindowStart >= 2000) {
+    if ((now - perfWindowStart) / perfFrames > 20) {
+      bloomLevel++;
+      applyBloomLevel();
+    }
+    perfWindowStart = 0;
+  }
 }
 
 let lastW = 0;
@@ -279,6 +337,7 @@ export function resize(): void {
   viewY = aspect >= 1.5 ? VIEW_Y : (VIEW_Y * 1.5) / aspect;
   renderer.setSize(w, h, false);
   composer.setSize(w, h);
+  applyBloomLevel();
   camera.left = -viewY * aspect;
   camera.right = viewY * aspect;
   camera.top = viewY;
@@ -448,7 +507,12 @@ export function drawFrame(s: DuelState | null, reticle: { x: number; y: number }
   }
 
   // Don't burn GPU on a hidden window — the sim keeps ticking regardless.
-  if (!document.hidden) composer.render();
+  if (!document.hidden) {
+    composer.render();
+    watchFrameTime();
+  } else {
+    perfWindowStart = 0;
+  }
 }
 
 export function shake(mag: number, dur = 0.6): void {
