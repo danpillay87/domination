@@ -477,8 +477,8 @@ function afterShock(): void {
     const r = matchRounds[roundIdx];
     ui.center.textContent = 'DOUBLE OR QUITS?';
     offerHelp = IS_TOUCH
-      ? `TAP: DOUBLE ${dollars(r.stake)} TO ${dollars(r.stake * 2)}, TWICE THE BUZZ · OR WAIT TO MOVE ON`
-      : `[D] DOUBLE ${dollars(r.stake)} TO ${dollars(r.stake * 2)}, TWICE THE BUZZ · [ENTER] MOVE ON`;
+      ? `TAP: DOUBLE ${dollars(r.stake)} TO ${dollars(r.stake * 2)}, TWICE THE DRAIN · OR WAIT TO MOVE ON`
+      : `[D] DOUBLE ${dollars(r.stake)} TO ${dollars(r.stake * 2)}, TWICE THE DRAIN · [ENTER] MOVE ON`;
     ui.taunt.textContent = 'THE HOUSE IS WILLING.';
     setPhase('offer');
     return;

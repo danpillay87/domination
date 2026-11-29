@@ -129,6 +129,7 @@
       font-size: clamp(14px, 1.9vmin, 17px); line-height: 1.55; letter-spacing: 0.04em;
       text-align: left; max-height: calc(100% - 8px); overflow-y: auto; overscroll-behavior: contain;
     }
+    @media (max-aspect-ratio: 1/1) { #rules { margin-top: 68px; max-height: calc(100% - 76px); } } /* portrait: keep the HUD rows visible */
     #rules b { display: block; text-align: center; color: var(--accent); letter-spacing: 0.3em; margin-bottom: 0.6em; font-weight: normal; font-size: 1.2em; }
     #rules p { margin: 0.5em 0; }
     #rules i { color: var(--accent); font-style: normal; }
@@ -198,7 +199,7 @@
     #logo .tag { font-size: 14px; letter-spacing: 0.3em; color: var(--p2); margin-top: 0.4em; }
     @media (prefers-reduced-motion: reduce) { #logo .bar::after { animation: none; transform: scaleY(0.6); } }
   </style>
-  <script type="module" crossorigin src="/domination/assets/index-CgKy_F7I.js"></script>
+  <script type="module" crossorigin src="/domination/assets/index-CzevbkF4.js"></script>
 </head>
 <body>
   <div id="frame">
