@@ -80,6 +80,7 @@ let matchWon = false;
 let dq = 1;
 const DQ_MAX = 4; // at most two doublings per rung
 const OFFER_SECS = 8;
+let offerHelp = '';
 let warnT = 0; // "missile inbound" banner countdown
 let prevCroupierAmmo = 2;
 let lastBeepSecond = -1;
@@ -475,7 +476,7 @@ function afterShock(): void {
   if (wasVictim === my() && !mp && dq < DQ_MAX) {
     const r = matchRounds[roundIdx];
     ui.center.textContent = 'DOUBLE OR QUITS?';
-    ui.help.textContent = IS_TOUCH
+    offerHelp = IS_TOUCH
       ? `TAP: DOUBLE ${dollars(r.stake)} TO ${dollars(r.stake * 2)}, TWICE THE BUZZ · OR WAIT TO MOVE ON`
       : `[D] DOUBLE ${dollars(r.stake)} TO ${dollars(r.stake * 2)}, TWICE THE BUZZ · [ENTER] MOVE ON`;
     ui.taunt.textContent = 'THE HOUSE IS WILLING.';
@@ -933,7 +934,8 @@ function tick(dt: number): void {
     }
     case 'offer': {
       const left = OFFER_SECS - phaseT;
-      ui.sub.textContent = `${Math.max(0, Math.ceil(left))}`;
+      ui.sub.textContent = '';
+      ui.help.textContent = `${offerHelp} · ${Math.max(0, Math.ceil(left))}s`;
       const tap = IS_TOUCH && consumeTouchFire();
       if (phaseT > 1 && (pressed('d') || tap)) takeOffer(true);
       else if (pressed('enter') || pressed('n') || left <= 0) takeOffer(false);
