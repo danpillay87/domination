@@ -35,6 +35,13 @@ export const COL = {
 };
 
 const VIEW_Y = 1.6;
+// Playable content, world units: the country spans x +-1.05, grid +-1.25 (cropped
+// in narrow views), bases + chevrons reach y +-1.25. The play area is nearly
+// square, so the field is sized from this box rather than from a fixed 3:2 view.
+const CONTENT_HX = 1.15;
+const CONTENT_HY = 1.38;
+// ?roll=1 forces the 90 degree view roll (testing the pointer inverse-mapping).
+const FORCE_ROLL = typeof location !== 'undefined' && location.search.includes('roll=1');
 const POOL = { targets: 4, missiles: 4, beams: 6, explosions: 8 };
 const TRAIL_MAX = 26;
 const SHIELD_SEGS = 17;
@@ -53,11 +60,12 @@ let globe: THREE.Group;
 
 let shakeT = 0;
 let shakeMag = 0;
-let aspect = 1.5;
-// Half-height of the view in world units. The table is laid out for 3:2; on
-// anything narrower (portrait phones, 4:3 tablets) widen the vertical extent
-// instead so the full width of the table stays on screen.
+// Half extents of the view in world units (view axes, i.e. after any roll) and
+// the view roll about the camera axis. See fitView().
+let viewX = VIEW_Y * 1.5;
 let viewY = VIEW_Y;
+let roll = 0;
+let fitInfo = { w: 0, h: 0, pr: 1, scale: 0, rolled: false };
 let introP: number | null = null;
 
 // Shared materials — one per colour, reused by every pooled object.
@@ -282,10 +290,12 @@ export function initRender(canvas: HTMLCanvasElement): void {
       globe.add(coast);
     });
   }));
-  window.addEventListener('resize', resize);
-  window.addEventListener('orientationchange', () => setTimeout(resize, 150));
-  // Catches layout changes the window events miss (mobile toolbars, dvh).
-  if (typeof ResizeObserver === 'function') new ResizeObserver(() => resize()).observe(canvas);
+  // Layout settles a frame after any of these fire, so every trigger is deferred
+  // one rAF and coalesced; the drawing buffer is then read from the settled layout.
+  window.addEventListener('resize', scheduleResize);
+  window.addEventListener('orientationchange', scheduleResize);
+  window.visualViewport?.addEventListener('resize', scheduleResize);
+  if (typeof ResizeObserver === 'function') new ResizeObserver(scheduleResize).observe(canvas);
 }
 
 // Bloom cost control. composer.setSize already gives UnrealBloomPass a half-res
@@ -324,30 +334,66 @@ function watchFrameTime(): void {
   }
 }
 
-let lastW = 0;
-let lastH = 0;
+let resizePending = false;
+function scheduleResize(): void {
+  if (resizePending) return;
+  resizePending = true;
+  requestAnimationFrame(() => {
+    resizePending = false;
+    resize();
+  });
+}
+
+// Pick the view roll and zoom that make the play area as large as possible in a
+// w x h box. Portrait boxes may roll the view 90 degrees (presentation only) if
+// that enlarges the field by more than 5%; the play area is taller than it is
+// wide, so in practice portrait stays unrolled. Landscape never rolls.
+function fitView(w: number, h: number): void {
+  const fitScale = (r: boolean) =>
+    Math.min(w / (2 * (r ? CONTENT_HY : CONTENT_HX)), h / (2 * (r ? CONTENT_HX : CONTENT_HY)));
+  const plain = fitScale(false);
+  const rolled = w < h && (FORCE_ROLL || fitScale(true) > plain * 1.05);
+  const scale = rolled ? fitScale(true) : plain;
+  roll = rolled ? Math.PI / 2 : 0;
+  viewX = w / (2 * scale);
+  viewY = h / (2 * scale);
+  fitInfo = { w, h, pr: 0, scale, rolled };
+}
+
 export function resize(): void {
-  const c = renderer.domElement;
-  const w = c.clientWidth || 800;
-  const h = c.clientHeight || 533;
-  if (w === lastW && h === lastH) return;
-  lastW = w;
-  lastH = h;
-  aspect = w / h;
-  viewY = aspect >= 1.5 ? VIEW_Y : (VIEW_Y * 1.5) / aspect;
+  const rect = renderer.domElement.getBoundingClientRect();
+  const w = Math.round(rect.width);
+  const h = Math.round(rect.height);
+  if (w < 2 || h < 2) return;
+  const pr = Math.min(1.5, window.devicePixelRatio || 1);
+  renderer.setPixelRatio(pr);
+  composer.setPixelRatio(pr);
   renderer.setSize(w, h, false);
   composer.setSize(w, h);
   applyBloomLevel();
-  camera.left = -viewY * aspect;
-  camera.right = viewY * aspect;
+  fitView(w, h);
+  fitInfo.pr = pr;
+  camera.left = -viewX;
+  camera.right = viewX;
   camera.top = viewY;
   camera.bottom = -viewY;
+  camera.rotation.z = roll;
   camera.updateProjectionMatrix();
   crtPass.uniforms.res.value.set(w, h);
 }
 
+export function viewInfo(): { css: [number, number]; buffer: [number, number]; pr: number; rolled: boolean; pxPerUnit: number } {
+  const b = renderer.getDrawingBufferSize(new THREE.Vector2());
+  return { css: [fitInfo.w, fitInfo.h], buffer: [b.x, b.y], pr: fitInfo.pr, rolled: fitInfo.rolled, pxPerUnit: fitInfo.scale };
+}
+
+// Screen NDC (x right, y up) -> world, undoing the view roll.
 export function ndcToWorld(nx: number, ny: number): { x: number; y: number } {
-  return { x: nx * viewY * aspect, y: ny * viewY };
+  const vx = nx * viewX;
+  const vy = ny * viewY;
+  const c = Math.cos(roll);
+  const s = Math.sin(roll);
+  return { x: vx * c - vy * s, y: vx * s + vy * c };
 }
 
 export function showAttract(on: boolean): void {

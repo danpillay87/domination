@@ -56,6 +56,14 @@ export function initTouch(c: HTMLCanvasElement): void {
       if (e.touches.length === 0) touch.held = false;
     });
   }
+  // The grip is "a finger anywhere on the screen": the field is no longer the
+  // whole screen (HUD gutters / control rail), so track holds on the document too.
+  document.addEventListener('touchstart', () => { touch.held = true; }, { passive: true, capture: true });
+  for (const ev of ['touchend', 'touchcancel'] as const) {
+    document.addEventListener(ev, (e) => {
+      if (e.touches.length === 0) touch.held = false;
+    }, { capture: true });
+  }
 }
 
 export function consumeTouchFire(): boolean {

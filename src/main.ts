@@ -9,7 +9,7 @@ import {
 } from './sim';
 import { Croupier, TAUNTS, pick } from './ai';
 import {
-  initRender, showAttract, buildRound, drawFrame, ndcToWorld, shake, resize, setIntro, setCrt,
+  initRender, showAttract, buildRound, drawFrame, ndcToWorld, shake, resize, setIntro, setCrt, viewInfo,
   renderStats,
 } from './render';
 import {
@@ -231,6 +231,7 @@ const IS_TOUCH =
 
 function setRules(open: boolean): void {
   rulesOpen = open;
+  phaseT = 0; // reading the rules must never count towards the attract-demo timer
   $('rules').style.display = open ? 'block' : 'none';
   if (!open) {
     try {
@@ -367,7 +368,7 @@ function startRound(): void {
   cmtPrev = { strikesP: 0, strikesL: 0, ammoP: 2, ammoL: 2 };
   shockBeatDone = false;
   ui.help.textContent = IS_TOUCH
-    ? 'TAP: FIRE LASER · ◀ ▶: SHIELD · ▲: MISSILE · WHEN SHOCKED, HOLD THE SCREEN'
+    ? 'TAP A ZONE: FIRE · HOLD ◀ ▶: SHIELD · TAP ▲: MISSILE · WHEN SHOCKED, KEEP A FINGER DOWN'
     : 'MOUSE: AIM+FIRE LASER · A/D: SHIELD · 1,2: MISSILES · NEVER RELEASE THE GRIPS';
   announceRound(r.name, `${r.name}. ${r.stake.toLocaleString('en-US')} dollars.`);
   warnT = 0;
@@ -486,6 +487,15 @@ function tick(dt: number): void {
     const menuOn =
       phase === 'attract' && attractMode === 'title' && !rulesOpen && !naming && mpWait !== 'entering';
     setDisp($('touchMenu'), menuOn ? 'flex' : 'none');
+    // HOST doubles as CANCEL while a table is open; JOIN and NAME are dead then.
+    const hosting = mpWait === 'hosting';
+    setTxt($('hostBtn'), hosting ? 'CANCEL' : 'HOST');
+    $('hostBtn').classList.toggle('cancel', hosting);
+    ($('joinBtn') as HTMLButtonElement).disabled = hosting;
+    ($('nameBtn') as HTMLButtonElement).disabled = hosting;
+    const rolled = viewInfo().rolled;
+    setTxt($('shieldL'), rolled ? '▲' : '◀');
+    setTxt($('shieldR'), rolled ? '▼' : '▶');
     setDisp($('padL'), phase === 'duel' ? 'flex' : 'none');
     setDisp($('padR'), phase === 'duel' ? 'flex' : 'none');
   }
@@ -508,6 +518,7 @@ function tick(dt: number): void {
       startTitleMusic(); // no-op until the audio context exists (first interaction)
       // The rules card swallows every key while open.
       if (rulesOpen) {
+        phaseT = 0;
         if (pressSeq.length > 0) setRules(false);
         break;
       }
@@ -517,7 +528,9 @@ function tick(dt: number): void {
         setTxt(
           ui.sub,
           ledgerText
-            ? 'L: CLOSE THE LEDGER'
+            ? IS_TOUCH
+              ? 'TAP LEDGER TO CLOSE'
+              : 'L: CLOSE THE LEDGER'
             : naming
             ? `YOUR NAME: ${nameBuf}_`
             : mpWait === 'hosting'
@@ -539,7 +552,9 @@ function tick(dt: number): void {
         );
         setHTML(ui.marquee, '');
         $('joinInfo').style.display = gripInfoOk ? 'flex' : 'none';
-        if (!mpWait && !naming && phaseT > 9) {
+        // Never start the demo while anything is open: rules, ledger, name or table entry.
+        if (rulesOpen || ledgerText || naming || mpWait) phaseT = 0;
+        else if (phaseT > 9) {
           makeDemo();
           showAttract(false);
           attractMode = 'demo';
@@ -790,7 +805,7 @@ function tick(dt: number): void {
         warnT -= SIM_DT;
         setTxt(
           ui.center,
-          warnT > 0 ? (roundIdx === 0 && !mp ? 'MISSILE INBOUND\nA/D — SWING YOUR SHIELD' : 'MISSILE INBOUND') : '',
+          warnT > 0 ? (roundIdx === 0 && !mp ? (IS_TOUCH ? 'MISSILE INBOUND\nHOLD ◀ ▶ — SWING YOUR SHIELD' : 'MISSILE INBOUND\nA/D — SWING YOUR SHIELD') : 'MISSILE INBOUND') : '',
         );
       }
 
@@ -995,13 +1010,6 @@ fmtCash();
 // Touch devices: tappable menu, on-screen shield/launch, native prompts for text.
 if (IS_TOUCH) {
   document.body.classList.add('touch');
-  const rulesQ = document.querySelectorAll('#rules .q');
-  rulesQ[rulesQ.length - 1].textContent = 'TAP TO CLOSE';
-  // Portrait shows a rotate hint; tapping it plays upright (rotation-locked phones).
-  $('rotate').addEventListener('click', () => {
-    initAudio();
-    document.body.classList.add('upright');
-  });
   initTouch(canvas);
   document.querySelectorAll<HTMLButtonElement>('#touchMenu .tbtn').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -1104,6 +1112,7 @@ resize();
   get mp() { return mp ? { role: mp.role, mySide: mp.mySide, seed: mp.seed, duelTick, stallT } : null; },
   get mpWait() { return mpWait; },
   get renderStats() { return renderStats(); },
+  get view() { return viewInfo(); },
   get ladder() { return matchRounds.map((r) => `${r.name} ${r.stake}`); },
   skipToEnd() { if (duel) duel.time = duel.duration - 0.3; },
 };
