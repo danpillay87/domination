@@ -1,4 +1,4 @@
-# commentate - LAST GRIP live commentator
+# commentate - DOMINATION live commentator
 
 For Dan to run later. Nothing here has been deployed.
 

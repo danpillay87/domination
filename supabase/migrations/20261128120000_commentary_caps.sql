@@ -1,4 +1,4 @@
--- LAST GRIP live commentator: usage log + spend caps.
+-- DOMINATION live commentator: usage log + spend caps.
 -- Written and read only by the `commentate` edge function (service role).
 -- RLS is on with NO policies, so anon/authenticated roles can do nothing.
 

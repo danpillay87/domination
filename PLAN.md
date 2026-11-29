@@ -1,4 +1,4 @@
-# LAST GRIP - build plan
+# DOMINATION - build plan
 
 A two-player arcade duel over a wireframe globe: laser strikes, missiles and a shield decide each
 round, and the loser has to hold on through the grip buzz. Beat the house dealer (THE CROUPIER)
@@ -67,7 +67,7 @@ both triggers = grips, rumble = shock) or split keyboard. Same-screen, facing la
 top/bottom like the table.
 
 ### Presentation
-- **Attract mode**: AI vs AI demo loop with rotating globe title screen — "LAST GRIP" in laser
+- **Attract mode**: AI vs AI demo loop with rotating globe title screen — "DOMINATION" in laser
   lettering, with the I of GRIP as a draining endurance bar.
 - **Cabinet bezel UI**: the page chrome is a flat gunmetal frame around the
   CRT viewport. Responsive: bezel collapses on small screens; mobile gets touch twin-stick +

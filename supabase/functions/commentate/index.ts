@@ -1,4 +1,4 @@
-// LAST GRIP live commentator (Deno / Supabase Edge Function).
+// DOMINATION live commentator (Deno / Supabase Edge Function).
 // Env: ANTHROPIC_API_KEY, COMMENTARY_ENABLED ('true' to enable),
 //      SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY.
 // Anything unexpected returns 204 so the client falls back to its scripted line.

@@ -18,7 +18,7 @@ the game playable — none depends on a later one.
 
 ## Phase 1 — rename and original identity: DONE
 
-Done on `mobile-polish`: game is LAST GRIP, opponent is THE CROUPIER, new taunts, rules card, palette and logotype. The path move to `/last-grip/` is pending Dan (needs GitHub repo rename and sign-in redirect allow-list); the real-phone retest and home-screen manifest are still to do.
+Done: opponent is THE CROUPIER, new taunts, rules card, palette and logotype. The game was briefly named LAST GRIP (28-29 Nov); Dan reverted the name to DOMINATION on 29 Nov, so the `/last-grip/` path move is dropped and the site stays at `/domination/`.
 
 ## Phase 2 — visual pass (3–4 days)
 

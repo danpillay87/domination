@@ -635,10 +635,10 @@ function tick(dt: number): void {
       if (pressed('l')) {
         if (ledgerText) ledgerText = null;
         else {
-          ledgerText = 'THE LAST GRIP LEDGER\nCONSULTING THE HOUSE…';
+          ledgerText = 'THE DOMINATION LEDGER\nCONSULTING THE HOUSE…';
           void topLedger().then((rows) => {
             ledgerText =
-              'THE LAST GRIP LEDGER\n' +
+              'THE DOMINATION LEDGER\n' +
               (rows.length
                 ? rows.map((r, i) => `${i + 1}. ${r.player} — ${dollars(r.career_winnings)} (${r.wins}W)`).join('\n')
                 : 'NO ONE HAS HELD ON YET');
