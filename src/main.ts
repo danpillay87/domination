@@ -24,7 +24,7 @@ import {
 } from './commentator';
 import QRCode from 'qrcode';
 
-type Phase = 'attract' | 'intro' | 'duel' | 'shock' | 'over';
+type Phase = 'attract' | 'intro' | 'duel' | 'shock' | 'offer' | 'over';
 
 const $ = (id: string) => document.getElementById(id)!;
 const ui = {
@@ -76,6 +76,10 @@ let shock: {
   rumbleAt: number;
 } | null = null;
 let matchWon = false;
+// Double-or-quits: how many times the current rung has been doubled (1 = never). Single-player only.
+let dq = 1;
+const DQ_MAX = 4; // at most two doublings per rung
+const OFFER_SECS = 8;
 let warnT = 0; // "missile inbound" banner countdown
 let prevCroupierAmmo = 2;
 let lastBeepSecond = -1;
@@ -188,6 +192,7 @@ function beginMpMatch(role: 'host' | 'guest', seed: number, opponentName?: strin
   setEnduranceTags();
   initAudio();
   roundIdx = 0;
+  dq = 1;
   cash = { p: 0, l: 0 };
   endurance = { p: 100, l: 100 };
   matchWon = false;
@@ -351,7 +356,7 @@ function startRound(): void {
   buildRound(duel.outline);
   showAttract(false);
   ui.center.textContent = r.name;
-  ui.sub.textContent = `FOR ${dollars(r.stake)}`;
+  ui.sub.textContent = dq > 1 ? `DOUBLE OR QUITS x${dq} — FOR ${dollars(r.stake)}` : `FOR ${dollars(r.stake)}`;
   setHTML(ui.marquee, '');
   const introScripted = mp
     ? roundIdx === 3
@@ -466,7 +471,32 @@ function afterShock(): void {
     );
     return;
   }
+  // Double-or-quits: a player who just lost a round (and endured) may call it on the same rung.
+  if (wasVictim === my() && !mp && dq < DQ_MAX) {
+    const r = matchRounds[roundIdx];
+    ui.center.textContent = 'DOUBLE OR QUITS?';
+    ui.help.textContent = IS_TOUCH
+      ? `TAP: DOUBLE ${dollars(r.stake)} TO ${dollars(r.stake * 2)}, TWICE THE BUZZ · OR WAIT TO MOVE ON`
+      : `[D] DOUBLE ${dollars(r.stake)} TO ${dollars(r.stake * 2)}, TWICE THE BUZZ · [ENTER] MOVE ON`;
+    ui.taunt.textContent = 'THE HOUSE IS WILLING.';
+    setPhase('offer');
+    return;
+  }
+  dq = 1;
   roundIdx++;
+  startRound();
+}
+
+function takeOffer(accept: boolean): void {
+  if (accept) {
+    dq *= 2;
+    const r = matchRounds[roundIdx];
+    // New round object so the original ladder entry is never mutated for other readers.
+    matchRounds[roundIdx] = { ...r, stake: r.stake * 2, drain: Math.min(90, r.drain * 2) };
+  } else {
+    dq = 1;
+    roundIdx++;
+  }
   startRound();
 }
 
@@ -846,7 +876,7 @@ function tick(dt: number): void {
         ui.flash.style.opacity = String(0.25 + 0.3 * Math.abs(Math.sin(shock.t * 26)));
         shake(0.06, 0.2);
         if (shock.t > shock.rumbleAt) {
-          rumble(Math.min(1, 0.4 + roundIdx * 0.2), 180);
+          rumble(Math.min(1, (0.4 + roundIdx * 0.2) * dq), 180); // double-or-quits doubles the phone buzz (capped at full)
           shock.rumbleAt = shock.t + 0.2;
         }
         if (shock.t >= shock.dur && !shock.outcome) shock.outcome = 'endured';
@@ -899,6 +929,14 @@ function tick(dt: number): void {
       if (shock.outcome === 'endured') {
         afterShock();
       }
+      break;
+    }
+    case 'offer': {
+      const left = OFFER_SECS - phaseT;
+      ui.sub.textContent = `${Math.max(0, Math.ceil(left))}`;
+      const tap = IS_TOUCH && consumeTouchFire();
+      if (phaseT > 1 && (pressed('d') || tap)) takeOffer(true);
+      else if (pressed('enter') || pressed('n') || left <= 0) takeOffer(false);
       break;
     }
     case 'over': {
@@ -1080,7 +1118,7 @@ function pump(now: number): void {
   }
   const reticle = phase === 'duel' ? currentReticle : null;
   const simToDraw =
-    phase === 'duel' || phase === 'shock' || phase === 'intro'
+    phase === 'duel' || phase === 'shock' || phase === 'intro' || phase === 'offer'
       ? duel
       : phase === 'attract' && demo
         ? demo.duel
@@ -1104,6 +1142,7 @@ resize();
   get phase() { return phase; },
   get duel() { return duel; },
   get cash() { return cash; },
+  get dq() { return dq; },
   get endurance() { return endurance; },
   get attractMode() { return attractMode; },
   get demo() { return demo; },
