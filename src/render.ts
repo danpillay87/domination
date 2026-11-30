@@ -647,7 +647,7 @@ let zoom = 1;
 function updateCamera(ox: number, oy: number): void {
   const t = tilt < 1e-4 ? 0 : tilt;
   // Pull back while tilted so the slab edge, its shadow and the void are in shot.
-  const z = 1 + 0.42 * (t / TILT);
+  const z = 1 + 0.8 * (t / TILT);
   if (z !== zoom) {
     zoom = z;
     camera.left = -viewX * z;
@@ -659,7 +659,9 @@ function updateCamera(ox: number, oy: number): void {
   qTilt.setFromAxisAngle(AX_X, t);
   qRoll.setFromAxisAngle(AX_Z, roll);
   camera.quaternion.copy(qTilt).multiply(qRoll);
-  camera.position.set(ox, -Math.sin(t) * CAM_D + oy, Math.cos(t) * CAM_D);
+  // Title shot: drop the slab below the DOMINATION logotype + tagline so the brass lip never crosses them.
+  const titleDrop = (t / TILT) * 0.42 * viewY * z;
+  camera.position.set(ox, -Math.sin(t) * CAM_D + oy + titleDrop, Math.cos(t) * CAM_D);
   camera.updateMatrixWorld();
 }
 

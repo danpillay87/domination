@@ -101,8 +101,12 @@
     }
     @keyframes blink { 50% { opacity: 0.25; } }
     #taunt {
-      position: absolute; bottom: 6px; left: 8px; right: 8px; z-index: 3; text-align: center; pointer-events: none;
+      position: absolute; bottom: 18px; left: 24px; right: 24px; z-index: 3; text-align: center; pointer-events: none;
       color: var(--p2); font-size: 14px; line-height: 1.3; letter-spacing: 0.1em;
+    }
+    /* Landscape: the felt slab is narrower than the field, so keep the taunt inside the brass lip. */
+    @media (min-aspect-ratio: 1/1) {
+      #taunt { left: 50%; right: auto; transform: translateX(-50%); width: min(calc(100% - 48px), calc((100vh - 60px) * 0.78)); }
     }
     #help {
       grid-area: help; text-align: center; color: var(--dim); font-size: 14px; line-height: 1.35;
@@ -156,6 +160,14 @@
     body.touch #rulesCard .t { display: inline; }
     body.touch #rulesCard .tonly { display: flex; }
     body.touch #rulesCard .q.t { display: block; }
+    /* Short landscape phones: tighten the card so TAP TO CLOSE needs no scroll. */
+    @media (max-height: 420px) {
+      #rulesCard { padding: 0.55em 1em; line-height: 1.3; }
+      #rulesCard h2 { margin-bottom: 0.25em; }
+      #rulesCard p { margin: 0.3em 0; }
+      #rulesCard .q { margin-top: 0.3em; }
+      #vibeRow { margin-top: 0.3em !important; }
+    }
     #vibeRow { margin-top: 0.6em; flex-direction: column; align-items: center; gap: 4px; }
     #vibeRow .tbtn { flex: none; min-width: 220px; }
     #vibeMsg { color: var(--accent); min-height: 1.4em; text-align: center; }
