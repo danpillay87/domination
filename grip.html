@@ -26,8 +26,8 @@
       background: none; border: 1px solid currentColor; border-radius: 12px;
       text-shadow: 0 0 10px currentColor; box-shadow: 0 0 14px -4px currentColor;
     }
-    #pickP { color: #5CF2C8; }
-    #pickL { color: #FF3D7F; }
+    #pickP { color: #5FE6D9; }
+    #pickL { color: #F2793B; }
     #gripZone {
       width: 64vw; height: 64vw; max-width: 70vh; max-height: 70vh; border-radius: 50%;
       border: 2px solid currentColor; display: none; align-items: center; justify-content: center;
@@ -36,7 +36,7 @@
     }
     #gripZone.held { background: radial-gradient(circle, rgba(255,255,255,0.12), transparent 70%); }
     #flash {
-      position: fixed; inset: 0; background: #FF1E3C; opacity: 0; pointer-events: none;
+      position: fixed; inset: 0; background: #FF2E63; opacity: 0; pointer-events: none;
       transition: opacity 80ms linear;
     }
     #note { font-size: 3vw; color: #666; letter-spacing: 0.15em; padding: 0 8vw; }
@@ -123,8 +123,8 @@
       setInterval(() => send({ t: 'hello', player, held }), 5000);
     }
 
-    $('pickP').addEventListener('click', () => pick('p', '#5CF2C8'));
-    $('pickL').addEventListener('click', () => pick('l', '#FF3D7F'));
+    $('pickP').addEventListener('click', () => pick('p', '#5FE6D9'));
+    $('pickL').addEventListener('click', () => pick('l', '#F2793B'));
 
     const z = $('gripZone');
     for (const ev of ['touchstart', 'mousedown']) z.addEventListener(ev, (e) => { e.preventDefault(); setHeld(true); });

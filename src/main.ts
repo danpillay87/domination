@@ -9,7 +9,7 @@ import {
 } from './sim';
 import { Croupier, TAUNTS, pick } from './ai';
 import {
-  initRender, showAttract, buildRound, drawFrame, ndcToWorld, shake, resize, setIntro, setCrt, viewInfo,
+  initRender, showAttract, buildRound, drawFrame, ndcToWorld, shake, resize, setIntro, setCrt, viewInfo, setStage, hitJuice,
   renderStats,
 } from './render';
 import {
@@ -229,7 +229,7 @@ function beginMpMatch(role: 'host' | 'guest', seed: number, opponentName?: strin
   matchWon = false;
   demo = null;
   attractMode = 'title';
-  ui.flash.style.background = '#FF1E3C';
+  ui.flash.style.background = '#FF2E63';
   ui.flash.style.opacity = '0';
   rng = mulberry32(seed);
   resetCommentary(`mp${seed}`);
@@ -347,7 +347,7 @@ function startMatch(): void {
   matchWon = false;
   demo = null;
   attractMode = 'title';
-  ui.flash.style.background = '#FF1E3C';
+  ui.flash.style.background = '#FF2E63';
   ui.flash.style.opacity = '0';
   rng = mulberry32((Math.random() * 1e9) | 0); // match seed; sim itself stays deterministic per seed
   resetCommentary(newMatchId());
@@ -456,7 +456,7 @@ function endRound(loser: Side, reason: DuelState['reason']): void {
     outcome: null,
     rumbleAt: 0,
   };
-  ui.flash.style.background = loser === my() ? '#FF1E3C' : '#FF3D7F';
+  ui.flash.style.background = loser === my() ? '#FF2E63' : '#F2793B';
   sendShock(loser, roundIdx, 3000);
   // The instruction is the biggest line during the shock; the result drops to the small row.
   ui.center.textContent =
@@ -975,7 +975,7 @@ function tick(dt: number): void {
         else if (ev === 'launch') sfx.launch();
         else if (ev === 'boom') {
           sfx.boom();
-          shake(0.05, 0.4);
+          hitJuice(0, -1);
           rumble(0.4, 200);
         }
       }
@@ -1293,6 +1293,7 @@ function pump(now: number): void {
       : phase === 'attract' && demo
         ? demo.duel
         : null;
+  setStage(phase as Parameters<typeof setStage>[0]);
   drawFrame(simToDraw, reticle, dt);
   updateGripUI();
 }
