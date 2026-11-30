@@ -23,6 +23,8 @@ import {
   commentaryOn, runBeat, resetCommentary, newMatchId, acceptSay, resetGuestSay, type Beat,
 } from './commentator';
 import QRCode from 'qrcode';
+import { LADDER } from './countries';
+import { shockImminent, snapTouchAim, SNAP_PX } from './warn';
 
 type Phase = 'attract' | 'intro' | 'duel' | 'shock' | 'offer' | 'over';
 
@@ -542,6 +544,82 @@ function setDisp(el: HTMLElement, v: string): void {
   }
 }
 
+// ---- Ladder strip + grip indicator + pre-shock warning (presentation only) ----
+const compactMoney = (n: number): string => (n >= 1000 ? `$${n / 1000}K` : `$${n}`);
+const ladderEl = $('ladder');
+ladderEl.innerHTML = LADDER.map((r, i) => {
+  const world = i === LADDER.length - 1;
+  return `<div class="rung${world ? ' world' : ''}" data-i="${i}"><b>${compactMoney(r.stake)}</b><small>\u2212${r.drain} END</small>` +
+    (world ? '<em>THE WORLD DECIDES</em>' : '') + '</div>';
+}).join('');
+const rungEls = Array.from(ladderEl.children) as HTMLElement[];
+let ladderShown = -2;
+function setLadder(active: number): void {
+  if (active === ladderShown) return;
+  ladderShown = active;
+  rungEls.forEach((el, i) => {
+    el.classList.toggle('now', i === active);
+    el.classList.toggle('done', active >= 0 && i < active);
+  });
+}
+
+const grips = ['gripDesk', 'gripRail', 'gripBig'].map((id) => $(id));
+const holdWarn = $('holdWarn');
+let warnHold = 0; // 1 while the pre-shock warning is showing
+let warnUntil = 0; // sim time the warning stays latched until
+
+function iAmHolding(): boolean {
+  const me = my();
+  return key(' ') || pollPad().grip || (IS_TOUCH && touch.held) || (phoneConnected(me) && phoneHeld(me));
+}
+
+function setGrip(show: Record<string, boolean>, state: { on: boolean; warn: boolean; danger: boolean }): void {
+  for (const el of grips) {
+    el.classList.toggle('show', !!show[el.id]);
+    el.classList.toggle('on', state.on);
+    el.classList.toggle('warn', state.warn);
+    el.classList.toggle('danger', state.danger);
+  }
+  $('endP').classList.toggle('has-grip', !IS_TOUCH && !!show.gripDesk);
+}
+
+function updateGripUI(): void {
+  const inMatch = phase === 'duel' || phase === 'shock' || phase === 'intro' || phase === 'offer';
+  setLadder(inMatch ? roundIdx : -1);
+  const held = iAmHolding();
+  const cm = ui.center;
+  let warn = false;
+  if (phase === 'duel' && duel && !duel.over) {
+    const opp: Side = my() === 'p' ? 'l' : 'p';
+    // Latch on sim time (not frame dt) so the banner can't flicker with frame pacing.
+    if (shockImminent(duel, my(), opp)) warnUntil = duel.time + 0.6;
+    warn = duel.time < warnUntil;
+  } else warnUntil = 0;
+  warnHold = warn ? 1 : 0;
+
+  if (phase === 'shock' && shock && shock.victim === my()) {
+    // The headline, the big ring and the small rings all say the same thing.
+    const danger = !held && shock.t > 0.1;
+    cm.classList.toggle('held', held);
+    cm.classList.toggle('danger', danger);
+    setGrip({ gripBig: true, gripRail: IS_TOUCH, gripDesk: !IS_TOUCH }, { on: held, warn: false, danger });
+    holdWarn.classList.remove('show');
+    return;
+  }
+  cm.classList.remove('held', 'danger');
+  if (warn) {
+    const txt = held ? 'HOLDING \u2014 STAY DOWN' : IS_TOUCH ? 'FINGER DOWN \u2014 GET READY' : 'GET READY TO HOLD';
+    setTxt(holdWarn, txt);
+    holdWarn.classList.add('show');
+    holdWarn.classList.toggle('calm', held);
+    setGrip({ gripRail: IS_TOUCH, gripDesk: !IS_TOUCH }, { on: held, warn: !held, danger: false });
+  } else {
+    holdWarn.classList.remove('show');
+    const live = phase === 'duel';
+    setGrip({ gripRail: IS_TOUCH && live, gripDesk: !IS_TOUCH && live }, { on: held && live, warn: false, danger: false });
+  }
+}
+
 function tick(dt: number): void {
   phaseT += dt;
   pressSeq = consumePresses();
@@ -582,8 +660,13 @@ function tick(dt: number): void {
     const rolled = viewInfo().rolled;
     setTxt($('shieldL'), rolled ? '▲' : '◀');
     setTxt($('shieldR'), rolled ? '▼' : '▶');
-    setDisp($('padL'), phase === 'duel' ? 'flex' : 'none');
-    setDisp($('padR'), phase === 'duel' ? 'flex' : 'none');
+    const rail = phase === 'duel' || phase === 'shock';
+    setDisp($('padL'), rail ? 'flex' : 'none');
+    setDisp($('padR'), rail ? 'flex' : 'none');
+    for (const id of ['shieldL', 'shieldR', 'launchBtn']) {
+      const v = phase === 'shock' ? 'hidden' : '';
+      if ($(id).style.visibility !== v) $(id).style.visibility = v;
+    }
   }
 
   if (mpWait !== 'entering' && !naming) {
@@ -818,8 +901,10 @@ function tick(dt: number): void {
           (key('a') || key('arrowleft') ? -1 : 0) +
           pad.shieldDir +
           touch.shieldDir,
+        // Touch aim-assist: snap to a target centre BEFORE the input enters the sim / net pipeline,
+        // so both lockstep peers receive the same snapped coordinates.
         fireAt: tFire
-          ? { x: tw.x, y: tw.y }
+          ? snapTouchAim(tw, duel.targets, viewInfo().pxPerUnit)
           : fire
             ? { x: w.x, y: w.y }
             : pad.fire
@@ -1209,6 +1294,7 @@ function pump(now: number): void {
         ? demo.duel
         : null;
   drawFrame(simToDraw, reticle, dt);
+  updateGripUI();
 }
 function frame(now: number): void {
   pump(now);
@@ -1237,6 +1323,8 @@ resize();
   get mpWait() { return mpWait; },
   get renderStats() { return renderStats(); },
   get view() { return viewInfo(); },
+  get warnActive() { return warnHold > 0; },
+  get snapPx() { return SNAP_PX; },
   get ladder() { return matchRounds.map((r) => `${r.name} ${r.stake}`); },
   skipToEnd() { if (duel) duel.time = duel.duration - 0.3; },
 };

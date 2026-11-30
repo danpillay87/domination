@@ -134,6 +134,9 @@ const RUNGS: { pool: Country[]; stake: number; drain: number }[] = [
   { pool: [WORLD], stake: 325_000, drain: 70 },
 ];
 
+// Presentation-only summary of the four rungs (ladder strip).
+export const LADDER: { stake: number; drain: number }[] = RUNGS.map((r) => ({ stake: r.stake, drain: r.drain }));
+
 export function buildLadder(rng: () => number): Round[] {
   return RUNGS.map((r) => {
     const c = r.pool[Math.floor(rng() * r.pool.length)];
