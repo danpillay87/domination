@@ -26,7 +26,26 @@ export const touch = {
   held: false,
 };
 
+// Set by initTouch (only called on touch devices): phones also buzz via navigator.vibrate.
+let phoneBuzz = false;
+
+export function vibrationSupported(): boolean {
+  return typeof navigator !== 'undefined' && 'vibrate' in navigator;
+}
+
+// Fire one buzz for the "test vibration" button. Android Chrome needs a prior tap
+// (sticky activation) — a button press is exactly that. iOS Safari has no Vibration API.
+export function testVibration(): 'sent' | 'unsupported' {
+  if (!vibrationSupported()) return 'unsupported';
+  try {
+    return navigator.vibrate(300) ? 'sent' : 'unsupported';
+  } catch {
+    return 'unsupported';
+  }
+}
+
 export function initTouch(c: HTMLCanvasElement): void {
+  phoneBuzz = true;
   const pos = (t: Touch) => {
     const r = c.getBoundingClientRect();
     touch.aimX = ((t.clientX - r.left) / r.width) * 2 - 1;
@@ -161,6 +180,14 @@ export function pollPad(): PadState {
 }
 
 export function rumble(intensity: number, ms: number): void {
+  if (phoneBuzz && vibrationSupported()) {
+    try {
+      // Stronger shocks buzz for the whole window; weaker ones pulse on/off.
+      const k = Math.max(0.3, Math.min(1, intensity + 0.2));
+      const on = Math.round(ms * k);
+      navigator.vibrate(on >= ms ? [ms] : [on, ms - on]);
+    } catch {}
+  }
   const pads = navigator.getGamepads?.() ?? [];
   for (const p of pads) {
     const act = (p as Gamepad | null)?.vibrationActuator;

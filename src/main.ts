@@ -1,7 +1,7 @@
 import { buildLadder, dollars, type Round } from './countries';
 import {
   initInput, mouse, consumeFire, consumePresses, key, rumble, pollPad,
-  pushPress, touch, initTouch, consumeTouchFire,
+  pushPress, touch, initTouch, consumeTouchFire, testVibration,
 } from './input';
 import {
   newDuel, step, mulberry32,
@@ -53,6 +53,35 @@ function setHTML(el: HTMLElement, s: string): void {
   }
 }
 
+// Help line: essential lines (reminders, results) stay visible in short windows; the
+// long controls hint is dropped there by CSS.
+function setHelp(text: string, essential: boolean, alert = false): void {
+  setTxt(ui.help, text);
+  if (essential) ui.help.dataset.p = '1';
+  else delete ui.help.dataset.p;
+  ui.help.classList.toggle('alert', alert);
+}
+
+function setBtn(id: string, label: string | null, kbd: string | null, k: string, disabled: boolean): void {
+  const b = document.getElementById(id) as HTMLButtonElement;
+  const l = b.querySelector('.lbl') as HTMLElement | null;
+  if (l && label !== null) setTxt(l, label);
+  const kb = b.querySelector('.kbd') as HTMLElement | null;
+  if (kb && kbd !== null) setTxt(kb, kbd);
+  if (b.dataset.k !== k) b.dataset.k = k;
+  if (b.disabled !== disabled) b.disabled = disabled;
+}
+
+// Short-lived message on the title (vibration test result).
+let toastMsg = '';
+let toastUntil = 0;
+let menuHot = false; // a mouse is over the menu: never start the demo under it
+const controlsHint = (): string =>
+  IS_TOUCH
+    ? 'TAP A ZONE: FIRE · HOLD ◀ ▶: SHIELD · TAP ▲: MISSILE · IF SHOCKED, KEEP A FINGER DOWN'
+    : 'CLICK: FIRE LASER · A/D: SHIELD · 1,2: MISSILES · IF SHOCKED, HOLD SPACE';
+const shockSub = (secs: number): string => `${secs}s — LET GO AND YOU LOSE EVERYTHING`;
+
 const SIM_DT = 1 / 60;
 let phase: Phase = 'attract';
 let phaseT = 0;
@@ -80,7 +109,6 @@ let matchWon = false;
 let dq = 1;
 const DQ_MAX = 4; // at most two doublings per rung
 const OFFER_SECS = 8;
-let offerHelp = '';
 let warnT = 0; // "missile inbound" banner countdown
 let prevCroupierAmmo = 2;
 let lastBeepSecond = -1;
@@ -238,7 +266,7 @@ const IS_TOUCH =
 function setRules(open: boolean): void {
   rulesOpen = open;
   phaseT = 0; // reading the rules must never count towards the attract-demo timer
-  $('rules').style.display = open ? 'block' : 'none';
+  $('rules').style.display = open ? 'flex' : 'none';
   if (!open) {
     try {
       localStorage.setItem('dom.seenRules', '1');
@@ -373,9 +401,15 @@ function startRound(): void {
   cmtLastMidT = -99;
   cmtPrev = { strikesP: 0, strikesL: 0, ammoP: 2, ammoL: 2 };
   shockBeatDone = false;
-  ui.help.textContent = IS_TOUCH
-    ? 'TAP A ZONE: FIRE · HOLD ◀ ▶: SHIELD · TAP ▲: MISSILE · WHEN SHOCKED, KEEP A FINGER DOWN'
-    : 'MOUSE: AIM+FIRE LASER · A/D: SHIELD · 1,2: MISSILES · NEVER RELEASE THE GRIPS';
+  if (roundIdx === 0 && dq === 1) {
+    setHelp(
+      IS_TOUCH
+        ? 'IF YOU LOSE A ROUND: KEEP A FINGER ON THE SCREEN UNTIL THE SHOCK ENDS'
+        : 'IF YOU LOSE A ROUND: HOLD SPACE UNTIL THE SHOCK ENDS',
+      true,
+      true,
+    );
+  } else setHelp(controlsHint(), false);
   announceRound(r.name, `${r.name}. ${r.stake.toLocaleString('en-US')} dollars.`);
   warnT = 0;
   prevCroupierAmmo = 2;
@@ -389,6 +423,7 @@ function startRound(): void {
 function beginDuel(): void {
   ui.center.textContent = '';
   ui.sub.textContent = '';
+  setHelp(controlsHint(), false);
   setIntro(null);
   startDrone(roundIdx);
   startMusic(roundIdx);
@@ -421,14 +456,11 @@ function endRound(loser: Side, reason: DuelState['reason']): void {
   };
   ui.flash.style.background = loser === my() ? '#FF1E3C' : '#FF3D7F';
   sendShock(loser, roundIdx, 3000);
+  // The instruction is the biggest line during the shock; the result drops to the small row.
   ui.center.textContent =
-    loser === my() ? `${r.name} FALLS TO ${oppName()}` : `${r.name} IS YOURS`;
-  ui.sub.textContent =
-    loser === my()
-      ? IS_TOUCH
-        ? 'HOLD THE SCREEN — ENDURE THE PAIN'
-        : 'HOLD [SPACE] OR YOUR GRIPS — ENDURE THE PAIN'
-      : '';
+    loser === my() ? (IS_TOUCH ? 'HOLD THE SCREEN' : 'HOLD [SPACE]') : `${r.name} IS YOURS`;
+  ui.sub.textContent = loser === my() ? shockSub(3) : '';
+  setHTML(ui.marquee, loser === my() ? `${r.name} FALLS TO ${oppName()}` : '');
   const endScripted = mp
     ? ''
     : loser === 'p'
@@ -449,8 +481,9 @@ function finishMatch(won: boolean, headline: string): void {
   matchWon = won;
   fmtCash();
   ui.center.textContent = `${headline}\n${won ? 'THE TABLE IS YOURS' : mp ? 'THE TABLE IS LOST' : 'THE HOUSE WINS'}`;
-  ui.sub.textContent = IS_TOUCH ? 'TAP TO PLAY AGAIN' : 'PRESS ENTER TO PLAY AGAIN';
-  ui.help.textContent = `FINAL — ${names.p} ${dollars(cash.p)} · ${names.l} ${dollars(cash.l)}`;
+  ui.sub.textContent = '';
+  setHTML(ui.marquee, '');
+  setHelp(`FINAL — ${names.p} ${dollars(cash.p)} · ${names.l} ${dollars(cash.l)}`, true);
   if (won) sfx.win();
   recordMatch(names[my()], names[my() === 'p' ? 'l' : 'p'], won, won ? cash[my()] : 0);
   setPhase('over');
@@ -476,9 +509,9 @@ function afterShock(): void {
   if (wasVictim === my() && !mp && dq < DQ_MAX) {
     const r = matchRounds[roundIdx];
     ui.center.textContent = 'DOUBLE OR QUITS?';
-    offerHelp = IS_TOUCH
-      ? `TAP: DOUBLE ${dollars(r.stake)} TO ${dollars(r.stake * 2)}, TWICE THE DRAIN · OR WAIT TO MOVE ON`
-      : `[D] DOUBLE ${dollars(r.stake)} TO ${dollars(r.stake * 2)}, TWICE THE DRAIN · [ENTER] MOVE ON`;
+    ui.sub.textContent = `DOUBLE ${dollars(r.stake)} TO ${dollars(r.stake * 2)} — TWICE THE DRAIN`;
+    setHTML(ui.marquee, '');
+    setHelp('', true);
     ui.taunt.textContent = 'THE HOUSE IS WILLING.';
     setPhase('offer');
     return;
@@ -514,16 +547,38 @@ function tick(dt: number): void {
   pressSeq = consumePresses();
   presses = new Set(pressSeq);
 
-  if (IS_TOUCH) {
-    const menuOn =
-      phase === 'attract' && attractMode === 'title' && !rulesOpen && !naming && mpWait !== 'entering';
-    setDisp($('touchMenu'), menuOn ? 'flex' : 'none');
-    // HOST doubles as CANCEL while a table is open; JOIN and NAME are dead then.
+  // Clicks and taps only mean something in the duel (read there); on every other
+  // screen they are discarded here so a stray click can never be replayed later.
+  let clickEdge = false;
+  let tapEdge = false;
+  if (phase !== 'duel') {
+    clickEdge = consumeFire();
+    tapEdge = consumeTouchFire();
+  }
+
+  // Buttons for every device: title menu, double-or-quits, game over.
+  const titleMenu = phase === 'attract' && attractMode === 'title' && !rulesOpen && !naming && mpWait !== 'entering';
+  setDisp($('menu'), titleMenu || phase === 'offer' || phase === 'over' ? 'flex' : 'none');
+  setDisp($('menuMain'), titleMenu ? 'flex' : 'none');
+  setDisp($('menuOffer'), phase === 'offer' ? 'flex' : 'none');
+  setDisp($('menuOver'), phase === 'over' ? 'flex' : 'none');
+  if (titleMenu) {
+    // HOST / JOIN double as CANCEL while a table is open or being sought; NAME is dead then.
     const hosting = mpWait === 'hosting';
-    setTxt($('hostBtn'), hosting ? 'CANCEL' : 'HOST');
+    const joining = mpWait === 'joining';
+    setBtn('hostBtn', hosting ? 'CANCEL' : 'HOST', hosting ? '[ESC]' : '[O]', hosting ? 'escape' : 'o', joining);
+    setBtn('joinBtn', joining ? 'CANCEL' : 'JOIN', joining ? '[ESC]' : '[J]', joining ? 'escape' : 'j', hosting);
+    setBtn('nameBtn', null, null, 'n', hosting || joining);
+    setBtn('signBtn', signedIn() ? 'SIGN OUT' : 'SIGN IN', null, 'g', false);
     $('hostBtn').classList.toggle('cancel', hosting);
-    ($('joinBtn') as HTMLButtonElement).disabled = hosting;
-    ($('nameBtn') as HTMLButtonElement).disabled = hosting;
+    $('joinBtn').classList.toggle('cancel', joining);
+  } else if (phase === 'offer') {
+    setBtn('dblBtn', null, null, 'd', phaseT <= 1);
+    setBtn('moveBtn', `MOVE ON ${Math.max(0, Math.ceil(OFFER_SECS - phaseT))}s`, null, 'enter', false);
+  } else if (phase === 'over') {
+    setBtn('againBtn', mp ? 'BACK TO TITLE' : 'PLAY AGAIN', null, 'enter', phaseT <= 1);
+  }
+  if (IS_TOUCH) {
     const rolled = viewInfo().rolled;
     setTxt($('shieldL'), rolled ? '▲' : '◀');
     setTxt($('shieldR'), rolled ? '▼' : '▶');
@@ -554,14 +609,15 @@ function tick(dt: number): void {
         break;
       }
       if (attractMode === 'title') {
-        if (IS_TOUCH) consumeTouchFire(); // stray table taps on the title mean nothing
         setTxt(ui.center, ledgerText ?? '');
         setTxt(
           ui.sub,
-          ledgerText
+          toastUntil > performance.now()
+            ? toastMsg
+            : ledgerText
             ? IS_TOUCH
               ? 'TAP LEDGER TO CLOSE'
-              : 'L: CLOSE THE LEDGER'
+              : 'CLICK LEDGER OR PRESS L TO CLOSE'
             : naming
             ? `YOUR NAME: ${nameBuf}_`
             : mpWait === 'hosting'
@@ -570,21 +626,28 @@ function tick(dt: number): void {
                 ? `ENTER TABLE CODE: ${codeBuf}${'·'.repeat(4 - codeBuf.length)}`
                 : mpWait === 'joining'
                   ? `SEEKING TABLE ${codeBuf}…`
-                  : IS_TOUCH
-                    ? '' // the tappable menu replaces the prompt
-                    : 'PRESS ENTER',
+                  : '', // the buttons below replace the prompt
         );
         setTxt(ui.taunt, '');
-        setTxt(
-          ui.help,
-          IS_TOUCH ? '' : `ENTER: VS CROUPIER · H: HOW TO PLAY · O: HOST · J: JOIN · N: NAME (${playerName}) · G: ${
-            signedIn() ? 'SIGNED IN ◉' : 'SIGN IN'
-          } · L: LEDGER · M: MUTE · C: CRT · LINK: ${netMode() === 'supabase' ? 'GLOBAL ◉' : 'LOCAL RELAY'}`,
+        const esc = IS_TOUCH ? '' : ' · ESC: CANCEL';
+        setHelp(
+          naming
+            ? IS_TOUCH ? '' : `ENTER: SAVE${esc}`
+            : mpWait === 'entering'
+              ? `TYPE THE 4 LETTERS${esc}`
+              : mpWait === 'hosting'
+                ? `WAITING FOR A CHALLENGER${esc}`
+                : mpWait === 'joining'
+                  ? `LOOKING FOR THE TABLE${esc}`
+                  : IS_TOUCH
+                    ? ''
+                    : `PLAYING AS ${playerName} · C: CRT · LINK: ${netMode() === 'supabase' ? 'GLOBAL ◉' : 'LOCAL RELAY'}`,
+          true,
         );
         setHTML(ui.marquee, '');
         $('joinInfo').style.display = gripInfoOk ? 'flex' : 'none';
         // Never start the demo while anything is open: rules, ledger, name or table entry.
-        if (rulesOpen || ledgerText || naming || mpWait) phaseT = 0;
+        if (rulesOpen || ledgerText || naming || mpWait || menuHot) phaseT = 0;
         else if (phaseT > 9) {
           makeDemo();
           showAttract(false);
@@ -594,7 +657,8 @@ function tick(dt: number): void {
       } else if (demo) {
         $('joinInfo').style.display = 'none';
         setTxt(ui.center, '');
-        setTxt(ui.sub, IS_TOUCH ? 'DEMONSTRATION — TAP FOR THE MENU' : 'DEMONSTRATION — PRESS ENTER');
+        setTxt(ui.sub, IS_TOUCH ? 'DEMONSTRATION — TAP FOR THE MENU' : 'DEMONSTRATION — CLICK FOR THE MENU · ENTER TO PLAY');
+        setHelp('', true);
         const inputs: Record<Side, SideInputs> = {
           p: demo.aiP.think(demo.duel),
           l: demo.aiL.think(demo.duel),
@@ -606,7 +670,7 @@ function tick(dt: number): void {
           `${demo.round.name} — ${dollars(demo.round.stake)}` +
             `<span class="stake">DEMO ${demo.duel.strikes.p} — ${demo.duel.strikes.l} · ${left.toFixed(0)}s</span>`,
         );
-        if (demo.duel.over || phaseT > 30 || (IS_TOUCH && consumeTouchFire())) {
+        if (demo.duel.over || phaseT > 30 || clickEdge || tapEdge) {
           demo = null;
           attractMode = 'title';
           showAttract(true);
@@ -664,6 +728,12 @@ function tick(dt: number): void {
         else signInGoogle();
       }
       if (pressed('l')) {
+        if (attractMode === 'demo') {
+          demo = null;
+          attractMode = 'title';
+          showAttract(true);
+          setPhase('attract');
+        }
         if (ledgerText) ledgerText = null;
         else {
           ledgerText = 'THE DOMINATION LEDGER\nCONSULTING THE HOUSE…';
@@ -836,7 +906,7 @@ function tick(dt: number): void {
         warnT -= SIM_DT;
         setTxt(
           ui.center,
-          warnT > 0 ? (roundIdx === 0 && !mp ? (IS_TOUCH ? 'MISSILE INBOUND\nHOLD ◀ ▶ — SWING YOUR SHIELD' : 'MISSILE INBOUND\nA/D — SWING YOUR SHIELD') : 'MISSILE INBOUND') : '',
+          warnT > 0 ? (roundIdx === 0 && !mp ? (IS_TOUCH ? `MISSILE INBOUND\nHOLD ${viewInfo().rolled ? '▲ ▼' : '◀ ▶'} — SWING YOUR SHIELD` : 'MISSILE INBOUND\nA/D — SWING YOUR SHIELD') : 'MISSILE INBOUND') : '',
         );
       }
 
@@ -869,6 +939,7 @@ function tick(dt: number): void {
 
       if (meVictim) {
         const s = shock.victim;
+        setTxt(ui.sub, shockSub(Math.max(1, Math.ceil(shock.dur - shock.t))));
         const gripping =
           key(' ') || pollPad().grip || (IS_TOUCH && touch.held) || (phoneConnected(s) && phoneHeld(s));
         if (!gripping && shock.t > 0.25) shock.outcome = 'release';
@@ -934,18 +1005,13 @@ function tick(dt: number): void {
     }
     case 'offer': {
       const left = OFFER_SECS - phaseT;
-      ui.sub.textContent = '';
-      ui.help.textContent = `${offerHelp} · ${Math.max(0, Math.ceil(left))}s`;
-      const tap = IS_TOUCH && consumeTouchFire();
-      if (phaseT > 1 && (pressed('d') || tap)) takeOffer(true);
+      if (phaseT > 1 && pressed('d')) takeOffer(true);
       else if (pressed('enter') || pressed('n') || left <= 0) takeOffer(false);
       break;
     }
     case 'over': {
-      // Touch has no Enter key: a tap on the table plays again (taps in the
-      // first second are swallowed so a held grip doesn't skip the result).
-      const tap = IS_TOUCH && consumeTouchFire();
-      if ((pressed('enter') || tap) && phaseT > 1) {
+      // PLAY AGAIN button or Enter (ignored in the first second so a held grip can't skip the result).
+      if (pressed('enter') && phaseT > 1) {
         if (mp) {
           // Back to the title — a fresh table needs a fresh handshake.
           leaveMp();
@@ -1048,31 +1114,49 @@ fmtCash();
 // Grip-station join QR for the title screen — dev server only (the relay and
 // grip.html don't exist on the published build).
 // Touch devices: tappable menu, on-screen shield/launch, native prompts for text.
+function vibeTest(): void {
+  const r = testVibration();
+  const msg = r === 'sent' ? 'BUZZ SENT — DID YOUR PHONE VIBRATE?' : 'VIBRATION NOT SUPPORTED ON THIS PHONE';
+  $('vibeMsg').textContent = msg;
+  toastMsg = msg;
+  toastUntil = performance.now() + 3500;
+}
+
+// Menu buttons do exactly what their keyboard shortcut does (same press queue).
+document.querySelectorAll<HTMLButtonElement>('#menu .tbtn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    initAudio();
+    btn.blur(); // a focused button would also react to Space / Enter
+    const k = btn.dataset.k ?? '';
+    if (k === 'vibe') {
+      vibeTest();
+    } else if (k === 'j' && IS_TOUCH) {
+      const code = (window.prompt('ENTER TABLE CODE (4 LETTERS)') ?? '').trim().toLowerCase();
+      if (/^[a-z]{4}$/.test(code)) {
+        pushPress('j');
+        for (const c of code) pushPress(c);
+      }
+    } else if (k === 'n' && IS_TOUCH) {
+      const name = (window.prompt('YOUR NAME (A-Z 0-9, MAX 8)') ?? '').trim().toLowerCase();
+      if (name) {
+        pushPress('n');
+        for (const c of name.slice(0, 8)) if (/^[a-z0-9]$/.test(c)) pushPress(c);
+        pushPress('enter');
+      }
+    } else {
+      pushPress(k);
+    }
+  });
+});
+$('menu').addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') menuHot = true; });
+$('menu').addEventListener('pointerleave', () => { menuHot = false; });
+// Rules card: closes on any click / tap (backdrop included) or any key.
+$('rules').addEventListener('click', () => setRules(false));
+$('vibeBtn2').addEventListener('click', (e) => { e.stopPropagation(); initAudio(); vibeTest(); });
+
 if (IS_TOUCH) {
   document.body.classList.add('touch');
   initTouch(canvas);
-  document.querySelectorAll<HTMLButtonElement>('#touchMenu .tbtn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      initAudio();
-      const k = btn.dataset.k ?? '';
-      if (k === 'j') {
-        const code = (window.prompt('ENTER TABLE CODE (4 LETTERS)') ?? '').trim().toLowerCase();
-        if (/^[a-z]{4}$/.test(code)) {
-          pushPress('j');
-          for (const c of code) pushPress(c);
-        }
-      } else if (k === 'n') {
-        const name = (window.prompt('YOUR NAME (A-Z 0-9, MAX 8)') ?? '').trim().toLowerCase();
-        if (name) {
-          pushPress('n');
-          for (const c of name.slice(0, 8)) if (/^[a-z0-9]$/.test(c)) pushPress(c);
-          pushPress('enter');
-        }
-      } else {
-        pushPress(k);
-      }
-    });
-  });
   const holdBtn = (id: string, dir: number) => {
     const el = $(id);
     el.addEventListener('touchstart', (e) => { e.preventDefault(); touch.shieldDir = dir; }, { passive: false });
@@ -1086,7 +1170,6 @@ if (IS_TOUCH) {
   const launch = $('launchBtn');
   launch.addEventListener('touchstart', (e) => { e.preventDefault(); pushPress('1'); }, { passive: false });
   launch.addEventListener('mousedown', () => pushPress('1'));
-  $('rules').addEventListener('click', () => setRules(false));
 }
 
 // First visit: show the rules of the table before anything else.
