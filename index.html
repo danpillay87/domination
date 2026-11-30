@@ -36,9 +36,9 @@
       position: relative; width: 100%; height: 100%; overflow: hidden;
       display: grid; gap: 0 10px;
       grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-      grid-template-rows: auto auto auto minmax(0, 1fr) auto auto auto;
+      grid-template-rows: auto auto auto minmax(0, 1fr) auto auto auto auto;
       grid-template-areas:
-        "endP endL" "cashP cashL" "ladder ladder" "field field" "help help" "padL padR" "menu menu";
+        "endP endL" "cashP cashL" "ladder ladder" "field field" "taunt taunt" "help help" "padL padR" "menu menu";
       border-radius: 10px;
     }
     @media (min-aspect-ratio: 1/1) {
@@ -47,9 +47,9 @@
       @supports (height: 100dvh) { :root { --fieldmax: calc(100dvh * 1.05); } }
       #crt {
         grid-template-columns: minmax(var(--gut), 1fr) minmax(0, var(--fieldmax)) minmax(var(--gut), 1fr);
-        grid-template-rows: auto auto minmax(0, 1fr) auto auto auto;
+        grid-template-rows: auto auto minmax(0, 1fr) auto auto auto auto;
         grid-template-areas:
-          "endP  field endL" "cashP field cashL" "ladderL field ladder" "padL field padR" "help help help" "menu menu menu";
+          "endP  field endL" "cashP field cashL" "ladderL field ladder" "padL field padR" "taunt taunt taunt" "help help help" "menu menu menu";
       }
     }
     #field {
@@ -100,13 +100,11 @@
       animation: blink 1.2s steps(2) infinite;
     }
     @keyframes blink { 50% { opacity: 0.25; } }
+    /* Taunt lives in its own grid row below the field, so it never covers the shield or pedestal. */
     #taunt {
-      position: absolute; bottom: 18px; left: 24px; right: 24px; z-index: 3; text-align: center; pointer-events: none;
+      grid-area: taunt; min-height: 1.3em; padding: 2px 8px 0; text-align: center; pointer-events: none;
       color: var(--p2); font-size: 14px; line-height: 1.3; letter-spacing: 0.1em;
-    }
-    /* Landscape: the felt slab is narrower than the field, so keep the taunt inside the brass lip. */
-    @media (min-aspect-ratio: 1/1) {
-      #taunt { left: 50%; right: auto; transform: translateX(-50%); width: min(calc(100% - 48px), calc((100vh - 60px) * 0.78)); }
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
     #help {
       grid-area: help; text-align: center; color: var(--dim); font-size: 14px; line-height: 1.35;
@@ -327,7 +325,6 @@
           <div id="holdWarn"></div>
         </div>
         <div class="grip" id="gripBig"><span>HOLD</span></div>
-        <div id="taunt"></div>
         <div id="joinInfo">
           <canvas id="joinQr" width="92" height="92"></canvas>
           <div class="lines">
@@ -337,6 +334,7 @@
           </div>
         </div>
       </div>
+      <div id="taunt"></div>
       <div id="help"></div>
       <div id="padL">
         <button class="ctl" id="shieldL">◀</button>
