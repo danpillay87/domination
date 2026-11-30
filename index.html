@@ -178,7 +178,11 @@
     body.touch .tbtn .kbd, body:not(.touch) .touchonly { display: none; }
     .tbtn:hover { background: rgba(244, 241, 222, 0.14); }
     .tbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-    @media (min-width: 520px) { #menuMain .tbtn { flex-basis: calc(25% - 8px); } }
+    /* Columns follow width: 2 (tiny), 3 (phones), 5 (landscape phones), 4, then one row of 8. */
+    @media (min-width: 360px) { #menuMain .tbtn { flex-basis: calc(33.33% - 8px); padding: 0.4em 0.4em; } }
+    @media (min-width: 520px) { #menuMain .tbtn { flex-basis: calc(20% - 8px); } }
+    @media (min-width: 900px) { #menuMain .tbtn { flex-basis: calc(25% - 8px); padding: 0.5em 0.8em; } }
+    @media (min-width: 1280px) { #menuMain .tbtn { flex-basis: calc(12.5% - 8px); } }
     #menuOffer .tbtn, #menuOver .tbtn { flex: 1 1 200px; max-width: 340px; }
     .tbtn.dim { color: var(--dim); border-color: var(--dim); }
     .tbtn:disabled { opacity: 0.35; cursor: default; }

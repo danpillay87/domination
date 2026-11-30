@@ -78,7 +78,7 @@ let toastUntil = 0;
 let menuHot = false; // a mouse is over the menu: never start the demo under it
 const controlsHint = (): string =>
   IS_TOUCH
-    ? 'TAP A ZONE: FIRE · HOLD ◀ ▶: SHIELD · TAP ▲: MISSILE · IF SHOCKED, KEEP A FINGER DOWN'
+    ? '' // the on-screen pads say it; the field gets the space
     : 'CLICK: FIRE LASER · A/D: SHIELD · 1,2: MISSILES · IF SHOCKED, HOLD SPACE';
 const shockSub = (secs: number): string => `${secs}s — LET GO AND YOU LOSE EVERYTHING`;
 
